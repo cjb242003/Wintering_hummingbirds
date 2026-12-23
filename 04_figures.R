@@ -1268,6 +1268,35 @@ fig2_ylim <- c(
 )
 
 
+# Scale bar and north arrow. Positions are set in map units (EPSG:5070, meters)
+# and converted to longitude and latitude, which coord_sf() expects.
+fig2_scale_km <- 500
+
+fig2_map_marks <- st_as_sf(
+  data.frame(
+    x = c(1850, 1850 + fig2_scale_km, 2100, 2200) * 1000,
+    y = c(330, 330, 410, 540) * 1000
+  ),
+  coords = c(
+    "x",
+    "y"
+  ),
+  crs = 5070
+) %>%
+  st_transform(
+    4326
+  ) %>%
+  st_coordinates()
+
+fig2_scale_start <- fig2_map_marks[1, ]
+fig2_scale_end <- fig2_map_marks[2, ]
+fig2_scale_label <- fig2_map_marks[3, ]
+
+# The arrow follows a line of longitude, so it points to true north.
+fig2_north_x <- unname(fig2_map_marks[4, "X"])
+fig2_north_y <- unname(fig2_map_marks[4, "Y"])
+
+
 fig2 <- ggplot() +
   geom_path(
     data = world_map,
@@ -1309,6 +1338,43 @@ fig2 <- ggplot() +
     color = "black",
     size = 0.75,
     stroke = 0.28
+  ) +
+  # Scale bar
+  annotate(
+    "segment",
+    x = fig2_scale_start[["X"]],
+    xend = fig2_scale_end[["X"]],
+    y = fig2_scale_start[["Y"]],
+    yend = fig2_scale_end[["Y"]],
+    linewidth = 0.5
+  ) +
+  annotate(
+    "text",
+    x = fig2_scale_label[["X"]],
+    y = fig2_scale_label[["Y"]],
+    label = paste(fig2_scale_km, "km"),
+    size = 2.2
+  ) +
+  # North arrow
+  annotate(
+    "segment",
+    x = fig2_north_x,
+    xend = fig2_north_x,
+    y = fig2_north_y,
+    yend = fig2_north_y + 2.2,
+    linewidth = 0.4,
+    arrow = grid::arrow(
+      length = grid::unit(1.2, "mm"),
+      type = "closed"
+    )
+  ) +
+  annotate(
+    "text",
+    x = fig2_north_x,
+    y = fig2_north_y + 3.1,
+    label = "N",
+    fontface = "bold",
+    size = 2.4
   ) +
   facet_grid(
     Species ~ Age
