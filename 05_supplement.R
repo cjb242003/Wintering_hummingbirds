@@ -1,21 +1,20 @@
 # ============================================================
 # 05_supplement.R
 #
-# Generate Supplementary Material Tables S1-S10 for the hummingbird
+# Generate Supplementary Material Tables S1-S9 for the hummingbird
 # demographic and geographic analyses. Run 01_functions.R,
 # 02_primary_analysis.R, and 03_sensitivity_analysis.R before this script.
 #
 # Supplementary tables:
-#   S1  Demographic composition
-#   S2  Supporting-species demographic uncertainty
-#   S3  Primary age-specific geographic slopes
-#   S4  Geographic sampling support by latitude band
-#   S5  Primary pairwise interspecific contrasts
-#   S6  Primary comparative GLMM fixed and random effects
-#   S7  GAMM nonlinear-spatial sensitivity
-#   S8  Temporal-confounding robustness analysis
-#   S9  Leave-one-high-volume-location-out sensitivity
-#   S10 Sampling-date and western-boundary robustness analyses
+#   S1  Supporting-species demographic uncertainty
+#   S2  Primary age-specific geographic slopes
+#   S3  Geographic sampling support by latitude band
+#   S4  Primary pairwise interspecific contrasts
+#   S5  Primary comparative GLMM fixed and random effects
+#   S6  GAMM nonlinear-spatial sensitivity
+#   S7  Temporal-confounding robustness analysis
+#   S8  Leave-one-high-volume-location-out sensitivity
+#   S9  Sampling-date and western-boundary robustness analyses
 #
 # Objects named table_s#, caption_s#, and ft_s# correspond directly to the
 # final Supplementary Material table number used in the manuscript.
@@ -428,7 +427,7 @@ caption_stat_text_fp <- fp_text(
 caption_fp <- fp_par(
   text.align = "left",
   padding.top = 0,
-  padding.bottom = 0,
+  padding.bottom = 8,
   line_spacing = 1,
   keep_with_next = TRUE
 )
@@ -566,69 +565,7 @@ format_location <- function(latitude, longitude) {
 
 
 # ============================================================
-# TABLE S1. Demographic composition
-# ============================================================
-
-table_s1_demographic_composition <- map_dfr(
-  retained_species,
-  function(sp) {
-    d <- results[[sp]]$data_points
-    
-    n_total <- nrow(d)
-    n_immature <- sum(d$Immature == 1, na.rm = TRUE)
-    n_adult <- sum(d$Immature == 0, na.rm = TRUE)
-    n_female <- sum(d$Female == 1, na.rm = TRUE)
-    n_adult_female <- sum(
-      d$Immature == 0 & d$Female == 1,
-      na.rm = TRUE
-    )
-    n_immature_female <- sum(
-      d$Immature == 1 & d$Female == 1,
-      na.rm = TRUE
-    )
-    
-    tibble(
-      Species = ifelse(sp == "Allen's", "Allen’s", sp),
-      n = fmt_count(n_total),
-      `Immature, n (%)` =
-        sprintf(
-          "%s (%.1f)",
-          fmt_count(n_immature),
-          100 * n_immature / n_total
-        ),
-      `Female overall, n (%)` =
-        sprintf(
-          "%s (%.1f)",
-          fmt_count(n_female),
-          100 * n_female / n_total
-        ),
-      `Adult female, n (%)` =
-        sprintf(
-          "%s (%.1f)",
-          fmt_count(n_adult_female),
-          100 * n_adult_female / n_adult
-        ),
-      `Immature female, n (%)` =
-        sprintf(
-          "%s (%.1f)",
-          fmt_count(n_immature_female),
-          100 * n_immature_female / n_immature
-        )
-    )
-  }
-)
-
-caption_s1_demographic_composition <- paste0(
-  "Supplementary Material Table S1. Demographic composition of hummingbird records ",
-  "for the six study species. Only records with classifiable age and known sex are included. ",
-  "Female percentages are shown overall and within age classes."
-)
-
-ft_s1_demographic_composition <- nice_ft(table_s1_demographic_composition)
-
-
-# ============================================================
-# TABLE S2. Supporting-species demographic uncertainty
+# TABLE S1. Supporting-species demographic uncertainty
 # ============================================================
 
 supporting_species_age_bounds <- map_dfr(
@@ -717,7 +654,7 @@ stopifnot(
   all(required_sex_bound_cols %in% names(supporting_species_sex_bounds_compact))
 )
 
-table_s2_supporting_species_uncertainty <- supporting_species_missingness %>%
+table_s1_supporting_species_uncertainty <- supporting_species_missingness %>%
   left_join(
     supporting_species_age_bounds_compact,
     by = "Species"
@@ -738,24 +675,24 @@ table_s2_supporting_species_uncertainty <- supporting_species_missingness %>%
     Species = ifelse(Species == "Allen's", "Allen’s", Species)
   )
 
-stopifnot(nrow(table_s2_supporting_species_uncertainty) == length(descriptive_species))
+stopifnot(nrow(table_s1_supporting_species_uncertainty) == length(descriptive_species))
 
-caption_s2_supporting_species_uncertainty <- paste0(
-  "Supplementary Material Table S2. Missing demographic information and extreme-allocation ",
+caption_s1_supporting_species_uncertainty <- paste0(
+  "Supplementary Material Table S1. Missing demographic information and extreme-allocation ",
   "bounds for Calliope, Broad-tailed, and Allen’s Hummingbirds. Ranges show the minimum and ",
   "maximum percentages under extreme allocation of records with unclassifiable age or unknown sex. ",
   "Observed immature percentages are calculated among all records with classifiable age, regardless ",
-  "of whether sex is known, and therefore may differ slightly from Table S1."
+  "of whether sex is known, and therefore may differ slightly from Table 1."
 )
 
-ft_s2_supporting_species_uncertainty <- nice_ft(table_s2_supporting_species_uncertainty)
+ft_s1_supporting_species_uncertainty <- nice_ft(table_s1_supporting_species_uncertainty)
 
 
 # ============================================================
-# TABLE S3. Primary age-specific geographic slopes
+# TABLE S2. Primary age-specific geographic slopes
 # ============================================================
 
-table_s3_age_specific_slopes <- bind_rows(
+table_s2_age_specific_slopes <- bind_rows(
   standardize_emm(
     comparative_primary$latitude_slopes,
     "Latitude",
@@ -773,22 +710,22 @@ table_s3_age_specific_slopes <- bind_rows(
     Age,
     Estimate = fmt_num(Estimate, 2),
     SE = fmt_num(SE, 2),
-    `95% CI` = fmt_ci(CI_low, CI_high, 2),
+    `95% C.I.` = fmt_ci(CI_low, CI_high, 2),
     z = fmt_num(z, 2),
     p = fmt_p(p)
   )
 
-caption_s3_age_specific_slopes <- paste0(
-  "Supplementary Material Table S3. Age-specific latitude and longitude slopes from the ",
+caption_s2_age_specific_slopes <- paste0(
+  "Supplementary Material Table S2. Age-specific latitude and longitude slopes from the ",
   "primary comparative model. Estimates are changes in log-odds of a record being female ",
   "per 5° geographic change."
 )
 
-ft_s3_age_specific_slopes <- nice_ft(table_s3_age_specific_slopes)
+ft_s2_age_specific_slopes <- nice_ft(table_s2_age_specific_slopes)
 
 
 # ============================================================
-# TABLE S4. Geographic sampling support by 4° latitude band
+# TABLE S3. Geographic sampling support by 4° latitude band
 # ============================================================
 
 required_support_cols <- c(
@@ -872,7 +809,7 @@ latitude_support_long <- latitude_support_data %>%
     Age
   )
 
-table_s4_geographic_sampling_support <- latitude_support_long %>%
+table_s3_geographic_sampling_support <- latitude_support_long %>%
   select(
     Species,
     Latitude_band_low,
@@ -945,22 +882,22 @@ stopifnot(
     nrow(comparative_df)
 )
 
-table_s4_geographic_sampling_support <- table_s4_geographic_sampling_support %>%
+table_s3_geographic_sampling_support <- table_s3_geographic_sampling_support %>%
   select(-Latitude_band_low)
 
-caption_s4_geographic_sampling_support <- paste0(
-  "Supplementary Material Table S4. Geographic sampling support for adult and immature ",
+caption_s3_geographic_sampling_support <- paste0(
+  "Supplementary Material Table S3. Geographic sampling support for adult and immature ",
   "Rufous, Black-chinned, and Ruby-throated Hummingbirds by 4° latitude band."
 )
 
-ft_s4_geographic_sampling_support <- nice_ft(table_s4_geographic_sampling_support)
+ft_s3_geographic_sampling_support <- nice_ft(table_s3_geographic_sampling_support)
 
 
 # ============================================================
-# TABLE S5. Primary pairwise interspecific contrasts
+# TABLE S4. Primary pairwise interspecific contrasts
 # ============================================================
 
-table_s5_interspecific_contrasts <- bind_rows(
+table_s4_interspecific_contrasts <- bind_rows(
   standardize_emm(
     comparative_primary$latitude_species_contrasts,
     "Latitude",
@@ -977,25 +914,25 @@ table_s5_interspecific_contrasts <- bind_rows(
     Contrast = clean_species_contrast(Contrast),
     Estimate = fmt_num(Estimate, 2),
     SE = fmt_num(SE, 2),
-    `95% CI` = fmt_ci(CI_low, CI_high, 2),
+    `95% C.I.` = fmt_ci(CI_low, CI_high, 2),
     z = fmt_num(z, 2),
     p = fmt_p(p)
   )
 
-caption_s5_interspecific_contrasts <- paste0(
-  "Supplementary Material Table S5. Tukey-adjusted pairwise comparisons of age-dependent ",
+caption_s4_interspecific_contrasts <- paste0(
+  "Supplementary Material Table S4. Tukey-adjusted pairwise comparisons of age-dependent ",
   "latitude and longitude slopes among species. Estimates are the immature–adult slope ",
   "difference in the first species minus that in the second species."
 )
 
-ft_s5_interspecific_contrasts <- nice_ft(table_s5_interspecific_contrasts)
+ft_s4_interspecific_contrasts <- nice_ft(table_s4_interspecific_contrasts)
 
 
 # ============================================================
-# TABLE S6. Primary comparative GLMM fixed and random effects
+# TABLE S5. Primary comparative GLMM fixed and random effects
 # ============================================================
 
-table_s6_fixed_effects <- broom.mixed::tidy(
+table_s5_fixed_effects <- broom.mixed::tidy(
   m_comparative_full,
   effects = "fixed",
   conf.int = TRUE,
@@ -1005,7 +942,7 @@ table_s6_fixed_effects <- broom.mixed::tidy(
     Term = clean_fixed_term(term),
     Estimate = fmt_num(estimate, 2),
     SE = fmt_num(std.error, 2),
-    `95% CI` = fmt_ci(conf.low, conf.high, 2),
+    `95% C.I.` = fmt_ci(conf.low, conf.high, 2),
     z = fmt_num(statistic, 2),
     p = fmt_p(p.value)
   )
@@ -1019,7 +956,7 @@ primary_glmm_random_effect_levels <- c(
     dplyr::n_distinct(comparative_df$species_band_id)
 )
 
-table_s6_random_effects <- as.data.frame(
+table_s5_random_effects <- as.data.frame(
   lme4::VarCorr(m_comparative_full)
 ) %>%
   filter(is.na(var2)) %>%
@@ -1036,22 +973,22 @@ table_s6_random_effects <- as.data.frame(
     SD = fmt_num(sdcor, 2)
   )
 
-caption_s6_primary_glmm <- paste0(
-  "Supplementary Material Table S6. Fixed-effect coefficients and random-effect variance ",
+caption_s5_primary_glmm <- paste0(
+  "Supplementary Material Table S5. Fixed-effect coefficients and random-effect variance ",
   "components from the primary comparative generalized linear mixed model. Rufous Hummingbird ",
   "and adults are reference levels; latitude and longitude are scaled per 5° and centered at ",
   "31°N and 90°W."
 )
 
-ft_s6_fixed_effects <- nice_ft(table_s6_fixed_effects)
-ft_s6_random_effects <- nice_ft(table_s6_random_effects)
+ft_s5_fixed_effects <- nice_ft(table_s5_fixed_effects)
+ft_s5_random_effects <- nice_ft(table_s5_random_effects)
 
 
 # ============================================================
-# TABLE S7. GAMM nonlinear-spatial sensitivity
+# TABLE S6. GAMM nonlinear-spatial sensitivity
 # ============================================================
 
-table_s7_gamm_joined <- gamm_sensitivity_summary %>%
+table_s6_gamm_joined <- gamm_sensitivity_summary %>%
   left_join(
     gamm_kcheck_summary,
     by = c("Species", "Term")
@@ -1067,9 +1004,9 @@ table_s7_gamm_joined <- gamm_sensitivity_summary %>%
   )
 
 stopifnot(
-  nrow(table_s7_gamm_joined) == 6L,
+  nrow(table_s6_gamm_joined) == 6L,
   !anyNA(
-    table_s7_gamm_joined[
+    table_s6_gamm_joined[
       c(
         "Species",
         "Term",
@@ -1087,7 +1024,7 @@ stopifnot(
   )
 )
 
-table_s7_gamm_summary <- table_s7_gamm_joined %>%
+table_s6_gamm_summary <- table_s6_gamm_joined %>%
   transmute(
     Species,
     n = fmt_count(N),
@@ -1111,22 +1048,22 @@ table_s7_gamm_summary <- table_s7_gamm_joined %>%
   )
 
 stopifnot(
-  nrow(table_s7_gamm_summary) == 6L,
-  !anyNA(table_s7_gamm_summary$Species)
+  nrow(table_s6_gamm_summary) == 6L,
+  !anyNA(table_s6_gamm_summary$Species)
 )
 
-caption_s7_gamm_sensitivity <- paste0(
-  "Supplementary Material Table S7. Species-specific generalized additive mixed-model ",
+caption_s6_gamm_sensitivity <- paste0(
+  "Supplementary Material Table S6. Species-specific generalized additive mixed-model ",
   "(GAMM) sensitivity analysis allowing nonlinear two-dimensional geographic sex-ratio surfaces. ",
   "Adult spatial surfaces are the baseline; immature–adult difference smooths test whether ",
   "geographic surfaces differ between age classes. k-index and k-check probability values assess ",
   "basis dimension."
 )
 
-caption_s7_gamm_sensitivity_runs <- list(
+caption_s6_gamm_sensitivity_runs <- list(
   ftext(
     paste0(
-      "Supplementary Material Table S7. Species-specific generalized additive mixed-model ",
+      "Supplementary Material Table S6. Species-specific generalized additive mixed-model ",
       "(GAMM) sensitivity analysis allowing nonlinear two-dimensional geographic sex-ratio surfaces. ",
       "Adult spatial surfaces are the baseline; immature–adult difference smooths test whether ",
       "geographic surfaces differ between age classes. "
@@ -1139,15 +1076,15 @@ caption_s7_gamm_sensitivity_runs <- list(
   ftext("-check probability values assess basis dimension.", prop = caption_text_fp)
 )
 
-ft_s7_gamm_summary <- nice_ft(table_s7_gamm_summary)
+ft_s6_gamm_summary <- nice_ft(table_s6_gamm_summary)
 
 
 # ============================================================
-# TABLE S8. Temporal-confounding robustness analysis
+# TABLE S7. Temporal-confounding robustness analysis
 # ============================================================
 
 # Panel A: omnibus tests.
-table_s8_temporal_lrt <- bind_rows(
+table_s7_temporal_lrt <- bind_rows(
   extract_lrt(
     comparative_temporal$lrt$overall,
     "Species × age × geography",
@@ -1172,7 +1109,7 @@ table_s8_temporal_lrt <- bind_rows(
   )
 
 # Panel B: within-species age differences and longitude species contrasts.
-table_s8_temporal_effects <- bind_rows(
+table_s7_temporal_effects <- bind_rows(
   standardize_emm(
     comparative_temporal$latitude_age_differences,
     "Latitude",
@@ -1203,13 +1140,13 @@ table_s8_temporal_effects <- bind_rows(
     Comparison,
     Estimate = fmt_num(Estimate, 2),
     SE = fmt_num(SE, 2),
-    `95% CI` = fmt_ci(CI_low, CI_high, 2),
+    `95% C.I.` = fmt_ci(CI_low, CI_high, 2),
     z = fmt_num(z, 2),
     p = fmt_p(p)
   )
 
 # Panel C: geographic variance retained after within-year centering.
-table_s8_temporal_variance <- as.data.frame(
+table_s7_temporal_variance <- as.data.frame(
   within_year_variance
 ) %>%
   mutate(
@@ -1227,8 +1164,8 @@ table_s8_temporal_variance <- as.data.frame(
       fmt_num(Longitude_variance_retained_pct, 1)
   )
 
-caption_s8_temporal_confounding <- paste0(
-  "Supplementary Material Table S8. Temporal-confounding robustness analysis using coordinates ",
+caption_s7_temporal_confounding <- paste0(
+  "Supplementary Material Table S7. Temporal-confounding robustness analysis using coordinates ",
   "centered within species and year. Panel A shows omnibus likelihood-ratio tests; Panel B shows ",
   "within-species immature–adult slope differences for single-species rows and Tukey-adjusted ",
   "longitude contrasts for species-pair rows; Panel C shows geographic variance retained after ",
@@ -1236,13 +1173,13 @@ caption_s8_temporal_confounding <- paste0(
   "species minus that in the second species. Within-species contrasts are not multiplicity-adjusted."
 )
 
-ft_s8_temporal_lrt <- nice_ft(table_s8_temporal_lrt)
-ft_s8_temporal_effects <- nice_ft(table_s8_temporal_effects)
-ft_s8_temporal_variance <- nice_ft(table_s8_temporal_variance)
+ft_s7_temporal_lrt <- nice_ft(table_s7_temporal_lrt)
+ft_s7_temporal_effects <- nice_ft(table_s7_temporal_effects)
+ft_s7_temporal_variance <- nice_ft(table_s7_temporal_variance)
 
 
 # ============================================================
-# TABLE S9. Leave-one-high-volume-location-out sensitivity
+# TABLE S8. Leave-one-high-volume-location-out sensitivity
 # ============================================================
 
 leave_one_location_lookup <- as.data.frame(
@@ -1327,7 +1264,7 @@ stopifnot(
   all(required_leave_one_location_columns %in% names(leave_one_location_age_compact))
 )
 
-table_s9_leave_one_location_out <- leave_one_location_lookup %>%
+table_s8_leave_one_location_out <- leave_one_location_lookup %>%
   left_join(
     leave_one_location_lrt_compact,
     by = "Omitted_station"
@@ -1351,20 +1288,20 @@ table_s9_leave_one_location_out <- leave_one_location_lookup %>%
     `Ruby-throated lon. β (P)` = `Ruby-throated__Longitude`
   )
 
-stopifnot(nrow(table_s9_leave_one_location_out) == 4L)
+stopifnot(nrow(table_s8_leave_one_location_out) == 4L)
 
-caption_s9_leave_one_location_out <- paste0(
-  "Supplementary Material Table S9. Leave-one-high-volume-location-out sensitivity analysis. ",
+caption_s8_leave_one_location_out <- paste0(
+  "Supplementary Material Table S8. Leave-one-high-volume-location-out sensitivity analysis. ",
   "The four highest-volume reported locations were omitted individually. Joint, latitude, and ",
   "longitude columns show likelihood-ratio test probability values; species-specific cells show ",
   "immature–adult slope differences with probability values in parentheses."
 )
 
-ft_s9_leave_one_location_out <- nice_ft(table_s9_leave_one_location_out)
+ft_s8_leave_one_location_out <- nice_ft(table_s8_leave_one_location_out)
 
 
 # ============================================================
-# TABLE S10. Sampling-date and 97°W western-boundary robustness analyses
+# TABLE S9. Sampling-date and 97°W western-boundary robustness analyses
 # ============================================================
 
 # Panel A: joint, latitude, and longitude interaction tests under each
@@ -1418,12 +1355,12 @@ stopifnot(
   nrow(boundary_97w_lrt_table) == 3L
 )
 
-table_s10_interaction_tests <- bind_rows(
+table_s9_interaction_tests <- bind_rows(
   date_covariate_lrt_table,
   boundary_97w_lrt_table
 )
 
-stopifnot(nrow(table_s10_interaction_tests) == 6L)
+stopifnot(nrow(table_s9_interaction_tests) == 6L)
 
 # Panel B: the two prespecified within-species contrasts emphasized in the
 # manuscript under each robustness check.
@@ -1439,12 +1376,12 @@ select_focal_robustness_differences <- function(x, analysis_label) {
       Axis = as.character(Axis),
       Estimate = fmt_num(Estimate, 2),
       SE = fmt_num(SE, 2),
-      `95% CI` = fmt_ci(CI_low, CI_high, 2),
+      `95% C.I.` = fmt_ci(CI_low, CI_high, 2),
       p = fmt_p(p)
     )
 }
 
-table_s10_focal_contrasts <- bind_rows(
+table_s9_focal_contrasts <- bind_rows(
   select_focal_robustness_differences(
     date_covariate_differences,
     "Day-of-window covariate"
@@ -1455,16 +1392,16 @@ table_s10_focal_contrasts <- bind_rows(
   )
 )
 
-stopifnot(nrow(table_s10_focal_contrasts) == 4L)
+stopifnot(nrow(table_s9_focal_contrasts) == 4L)
 
-caption_s10_additional_robustness <- paste0(
-  "Supplementary Material Table S10. Sampling-date and 97°W western-boundary robustness analyses. ",
+caption_s9_additional_robustness <- paste0(
+  "Supplementary Material Table S9. Sampling-date and 97°W western-boundary robustness analyses. ",
   "Panel A shows joint, latitude, and longitude likelihood-ratio tests; Panel B shows the focal ",
   "Rufous latitude and Black-chinned longitude immature–adult contrasts."
 )
 
-ft_s10_interaction_tests <- nice_ft(table_s10_interaction_tests)
-ft_s10_focal_contrasts <- nice_ft(table_s10_focal_contrasts)
+ft_s9_interaction_tests <- nice_ft(table_s9_interaction_tests)
+ft_s9_focal_contrasts <- nice_ft(table_s9_focal_contrasts)
 
 
 # ============================================================
@@ -1475,67 +1412,61 @@ ft_s10_focal_contrasts <- nice_ft(table_s10_focal_contrasts)
 # Supplementary Material table number, caption, panel labels, and orientation.
 supplement_entries <- list(
   S1 = list(
-    caption = caption_s1_demographic_composition,
-    tables = list(ft_s1_demographic_composition),
+    caption = caption_s1_supporting_species_uncertainty,
+    tables = list(ft_s1_supporting_species_uncertainty),
     panel_labels = NULL,
     orientation = "landscape"
   ),
   S2 = list(
-    caption = caption_s2_supporting_species_uncertainty,
-    tables = list(ft_s2_supporting_species_uncertainty),
+    caption = caption_s2_age_specific_slopes,
+    tables = list(ft_s2_age_specific_slopes),
     panel_labels = NULL,
-    orientation = "landscape"
+    orientation = "portrait"
   ),
   S3 = list(
-    caption = caption_s3_age_specific_slopes,
-    tables = list(ft_s3_age_specific_slopes),
+    caption = caption_s3_geographic_sampling_support,
+    tables = list(ft_s3_geographic_sampling_support),
     panel_labels = NULL,
     orientation = "portrait"
   ),
   S4 = list(
-    caption = caption_s4_geographic_sampling_support,
-    tables = list(ft_s4_geographic_sampling_support),
+    caption = caption_s4_interspecific_contrasts,
+    tables = list(ft_s4_interspecific_contrasts),
     panel_labels = NULL,
     orientation = "portrait"
   ),
   S5 = list(
-    caption = caption_s5_interspecific_contrasts,
-    tables = list(ft_s5_interspecific_contrasts),
-    panel_labels = NULL,
-    orientation = "portrait"
-  ),
-  S6 = list(
-    caption = caption_s6_primary_glmm,
-    tables = list(ft_s6_fixed_effects, ft_s6_random_effects),
+    caption = caption_s5_primary_glmm,
+    tables = list(ft_s5_fixed_effects, ft_s5_random_effects),
     panel_labels = c("Fixed effects", "Random effects"),
     orientation = "portrait"
   ),
-  S7 = list(
-    caption = caption_s7_gamm_sensitivity,
-    caption_runs = caption_s7_gamm_sensitivity_runs,
-    tables = list(ft_s7_gamm_summary),
+  S6 = list(
+    caption = caption_s6_gamm_sensitivity,
+    caption_runs = caption_s6_gamm_sensitivity_runs,
+    tables = list(ft_s6_gamm_summary),
     panel_labels = NULL,
     orientation = "landscape"
   ),
-  S8 = list(
-    caption = caption_s8_temporal_confounding,
-    tables = list(ft_s8_temporal_lrt, ft_s8_temporal_effects, ft_s8_temporal_variance),
+  S7 = list(
+    caption = caption_s7_temporal_confounding,
+    tables = list(ft_s7_temporal_lrt, ft_s7_temporal_effects, ft_s7_temporal_variance),
     panel_labels = c(
       "Panel A. Omnibus tests",
       "Panel B. Slope differences and longitude species contrasts",
       "Panel C. Geographic variance retained after within-year centering"
     ),
-    orientation = "landscape"
+    orientation = "portrait"
   ),
-  S9 = list(
-    caption = caption_s9_leave_one_location_out,
-    tables = list(ft_s9_leave_one_location_out),
+  S8 = list(
+    caption = caption_s8_leave_one_location_out,
+    tables = list(ft_s8_leave_one_location_out),
     panel_labels = NULL,
     orientation = "landscape"
   ),
-  S10 = list(
-    caption = caption_s10_additional_robustness,
-    tables = list(ft_s10_interaction_tests, ft_s10_focal_contrasts),
+  S9 = list(
+    caption = caption_s9_additional_robustness,
+    tables = list(ft_s9_interaction_tests, ft_s9_focal_contrasts),
     panel_labels = c(
       "Panel A. Interaction tests",
       "Panel B. Focal within-species contrasts"
@@ -1544,7 +1475,7 @@ supplement_entries <- list(
   )
 )
 
-stopifnot(length(supplement_entries) == 10L)
+stopifnot(length(supplement_entries) == 9L)
 
 # Use consistent margins across portrait and landscape sections.
 aos_margins <- page_mar(
@@ -1617,8 +1548,8 @@ panel_text_fp <- fp_text(
 
 panel_fp <- fp_par(
   text.align = "left",
-  padding.top = 0,
-  padding.bottom = 0,
+  padding.top = 10,
+  padding.bottom = 3,
   line_spacing = 1,
   keep_with_next = TRUE
 )
@@ -1650,21 +1581,17 @@ compose_p_header <- function(ft, column, prefix, suffix = "") {
   )
 }
 
-ft_s1_demographic_composition <- compose_n_pct_header(ft_s1_demographic_composition, "Immature, n (%)", "Immature, ")
-ft_s1_demographic_composition <- compose_n_pct_header(ft_s1_demographic_composition, "Female overall, n (%)", "Female overall, ")
-ft_s1_demographic_composition <- compose_n_pct_header(ft_s1_demographic_composition, "Adult female, n (%)", "Adult female, ")
-ft_s1_demographic_composition <- compose_n_pct_header(ft_s1_demographic_composition, "Immature female, n (%)", "Immature female, ")
 
-ft_s2_supporting_species_uncertainty <- compose_n_pct_header(ft_s2_supporting_species_uncertainty, "Unknown sex, n (%)", "Unknown sex, ")
-ft_s2_supporting_species_uncertainty <- compose_n_pct_header(
-  ft_s2_supporting_species_uncertainty,
+ft_s1_supporting_species_uncertainty <- compose_n_pct_header(ft_s1_supporting_species_uncertainty, "Unknown sex, n (%)", "Unknown sex, ")
+ft_s1_supporting_species_uncertainty <- compose_n_pct_header(
+  ft_s1_supporting_species_uncertainty,
   "Unclassifiable age, n (%)",
   "Unclassifiable age, "
 )
 
 # Use merged spanning headers for the leave-one-location-out table.
-ft_s9_leave_one_location_out <- set_header_labels(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- set_header_labels(
+  ft_s8_leave_one_location_out,
   `Joint P` = "Joint P",
   `Latitude P` = "Lat. P",
   `Longitude P` = "Lon. P",
@@ -1676,45 +1603,45 @@ ft_s9_leave_one_location_out <- set_header_labels(
   `Ruby-throated lon. β (P)` = "Lon. β (P)"
 )
 
-ft_s9_leave_one_location_out <- compose(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- compose(
+  ft_s8_leave_one_location_out,
   j = "n omitted",
   part = "header",
   value = as_paragraph(as_i("n"), " omitted")
 )
 
-ft_s9_leave_one_location_out <- compose_p_header(ft_s9_leave_one_location_out, "Joint P", "Joint ")
-ft_s9_leave_one_location_out <- compose_p_header(ft_s9_leave_one_location_out, "Latitude P", "Lat. ")
-ft_s9_leave_one_location_out <- compose_p_header(ft_s9_leave_one_location_out, "Longitude P", "Lon. ")
-ft_s9_leave_one_location_out <- compose_p_header(ft_s9_leave_one_location_out, "Rufous lat. β (P)", "Lat. β (", ")")
-ft_s9_leave_one_location_out <- compose_p_header(ft_s9_leave_one_location_out, "Rufous lon. β (P)", "Lon. β (", ")")
-ft_s9_leave_one_location_out <- compose_p_header(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- compose_p_header(ft_s8_leave_one_location_out, "Joint P", "Joint ")
+ft_s8_leave_one_location_out <- compose_p_header(ft_s8_leave_one_location_out, "Latitude P", "Lat. ")
+ft_s8_leave_one_location_out <- compose_p_header(ft_s8_leave_one_location_out, "Longitude P", "Lon. ")
+ft_s8_leave_one_location_out <- compose_p_header(ft_s8_leave_one_location_out, "Rufous lat. β (P)", "Lat. β (", ")")
+ft_s8_leave_one_location_out <- compose_p_header(ft_s8_leave_one_location_out, "Rufous lon. β (P)", "Lon. β (", ")")
+ft_s8_leave_one_location_out <- compose_p_header(
+  ft_s8_leave_one_location_out,
   "Black-chinned lat. β (P)",
   "Lat. β (",
   ")"
 )
-ft_s9_leave_one_location_out <- compose_p_header(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- compose_p_header(
+  ft_s8_leave_one_location_out,
   "Black-chinned lon. β (P)",
   "Lon. β (",
   ")"
 )
-ft_s9_leave_one_location_out <- compose_p_header(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- compose_p_header(
+  ft_s8_leave_one_location_out,
   "Ruby-throated lat. β (P)",
   "Lat. β (",
   ")"
 )
-ft_s9_leave_one_location_out <- compose_p_header(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- compose_p_header(
+  ft_s8_leave_one_location_out,
   "Ruby-throated lon. β (P)",
   "Lon. β (",
   ")"
 )
 
-ft_s9_leave_one_location_out <- add_header_row(
-  ft_s9_leave_one_location_out,
+ft_s8_leave_one_location_out <- add_header_row(
+  ft_s8_leave_one_location_out,
   values = c(
     "", "", "",
     "Omnibus LRT",
@@ -1729,30 +1656,29 @@ ft_s9_leave_one_location_out <- add_header_row(
   align(align = "left", part = "header")
 
 # Format k and P as statistical symbols in the GAMM diagnostic headings.
-ft_s7_gamm_summary <- set_header_labels(
-  ft_s7_gamm_summary,
+ft_s6_gamm_summary <- set_header_labels(
+  ft_s6_gamm_summary,
   `Reference df` = "Ref. df"
 )
 
-ft_s7_gamm_summary <- compose(
-  ft_s7_gamm_summary,
+ft_s6_gamm_summary <- compose(
+  ft_s6_gamm_summary,
   j = "k-index",
   part = "header",
   value = as_paragraph(as_i("k"), "-index")
 )
 
-ft_s7_gamm_summary <- compose(
-  ft_s7_gamm_summary,
+ft_s6_gamm_summary <- compose(
+  ft_s6_gamm_summary,
   j = "k-check p",
   part = "header",
   value = as_paragraph(as_i("k"), "-check ", as_i("P"))
 )
 
 # Update stored table objects after composing statistical headers.
-supplement_entries$S1$tables[[1L]] <- ft_s1_demographic_composition
-supplement_entries$S2$tables[[1L]] <- ft_s2_supporting_species_uncertainty
-supplement_entries$S7$tables[[1L]] <- ft_s7_gamm_summary
-supplement_entries$S9$tables[[1L]] <- ft_s9_leave_one_location_out
+supplement_entries$S1$tables[[1L]] <- ft_s1_supporting_species_uncertainty
+supplement_entries$S6$tables[[1L]] <- ft_s6_gamm_summary
+supplement_entries$S8$tables[[1L]] <- ft_s8_leave_one_location_out
 
 # Reapply common typography after composing headers.
 all_supplement_flextables <- unlist(
@@ -1770,7 +1696,13 @@ all_supplement_flextables <- lapply(
       align(align = "left", part = "all") %>%
       valign(valign = "top", part = "all") %>%
       line_spacing(space = 1, part = "all") %>%
-      padding(padding = 1, part = "all") %>%
+      padding(
+        padding.top = 4,
+        padding.bottom = 4,
+        padding.left = 2,
+        padding.right = 2,
+        part = "all"
+      ) %>%
       border_remove() %>%
       set_table_properties(
         layout = "autofit",
@@ -1814,78 +1746,72 @@ set_fixed_widths <- function(ft, widths) {
   )
 }
 
-# S1. Demographic composition.
+# S1. Supporting-species demographic uncertainty.
 supplement_entries$S1$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S1$tables[[1L]],
-  c(1.15, 0.55, 1.10, 1.25, 1.20, 1.25)
+  c(1.10, 1.10, 1.20, 1.35, 1.45, 1.40, 1.40)
 )
 
-# S2. Supporting-species demographic uncertainty.
+# S2. Primary age-specific geographic slopes.
 supplement_entries$S2$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S2$tables[[1L]],
-  c(1.10, 1.20, 1.15, 1.30, 1.45, 1.40, 1.40)
+  c(0.80, 1.16, 0.80, 0.74, 0.52, 1.28, 0.55, 0.65)
 )
 
-# S3. Primary age-specific geographic slopes.
+# S3. Geographic sampling support.
 supplement_entries$S3$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S3$tables[[1L]],
-  c(0.70, 1.10, 0.75, 0.75, 0.55, 1.30, 0.55, 0.55)
+  c(1.20, 1.15, 0.90, 1.20, 0.90, 1.15)
 )
 
-# S4. Geographic sampling support.
+# S4. Primary pairwise interspecific contrasts.
 supplement_entries$S4$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S4$tables[[1L]],
-  c(1.20, 1.00, 0.95, 1.20, 1.00, 1.15)
+  c(0.80, 2.38, 0.76, 0.48, 1.15, 0.50, 0.43)
 )
 
-# S5. Primary pairwise interspecific contrasts.
+# S5. Primary comparative GLMM fixed and random effects.
 supplement_entries$S5$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S5$tables[[1L]],
-  c(0.70, 1.90, 0.80, 0.60, 1.45, 0.55, 0.50)
+  c(2.97, 0.74, 0.45, 1.12, 0.60, 0.62)
+)
+supplement_entries$S5$tables[[2L]] <- set_fixed_widths(
+  supplement_entries$S5$tables[[2L]],
+  c(2.97, 1.00, 1.10, 1.43)
+)
+supplement_entries$S5$tables[[2L]] <- set_table_properties(
+  supplement_entries$S5$tables[[2L]],
+  layout = "fixed",
+  width = 1,
+  align = "left",
+  opts_word = list(
+    split = FALSE,
+    keep_with_next = TRUE,
+    repeat_headers = TRUE
+  )
 )
 
-# S6. Primary comparative GLMM fixed and random effects.
+# S6. GAMM nonlinear-spatial sensitivity.
 supplement_entries$S6$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S6$tables[[1L]],
-  c(2.55, 0.75, 0.60, 1.40, 0.60, 0.60)
-)
-supplement_entries$S6$tables[[2L]] <- set_fixed_widths(
-  supplement_entries$S6$tables[[2L]],
-  c(3.00, 0.70, 1.35, 1.35)
-)
-supplement_entries$S6$tables[[2L]] <- set_table_properties(
-  supplement_entries$S6$tables[[2L]],
-  layout = "fixed",
-  width = 1,
-  align = "left",
-  opts_word = list(
-    split = FALSE,
-    keep_with_next = TRUE,
-    repeat_headers = TRUE
-  )
+  c(1.15, 0.60, 2.42, 0.50, 0.62, 0.50, 0.55, 0.68, 0.85, 1.13)
 )
 
-# S7. GAMM nonlinear-spatial sensitivity.
+# S7. Temporal-confounding robustness.
 supplement_entries$S7$tables[[1L]] <- set_fixed_widths(
   supplement_entries$S7$tables[[1L]],
-  c(1.05, 0.55, 1.75, 0.55, 0.70, 0.65, 0.45, 0.65, 0.80, 1.00)
+  c(3.18, 1.10, 1.10, 1.12)
 )
-
-# S8. Temporal-confounding robustness.
-supplement_entries$S8$tables[[1L]] <- set_fixed_widths(
-  supplement_entries$S8$tables[[1L]],
-  c(4.30, 1.20, 0.80, 0.80)
+supplement_entries$S7$tables[[2L]] <- set_fixed_widths(
+  supplement_entries$S7$tables[[2L]],
+  c(0.80, 2.38, 0.76, 0.46, 1.13, 0.50, 0.47)
 )
-supplement_entries$S8$tables[[2L]] <- set_fixed_widths(
-  supplement_entries$S8$tables[[2L]],
-  c(0.90, 3.05, 0.80, 0.60, 1.60, 0.65, 0.65)
+supplement_entries$S7$tables[[3L]] <- set_fixed_widths(
+  supplement_entries$S7$tables[[3L]],
+  c(1.30, 2.55, 2.65)
 )
-supplement_entries$S8$tables[[3L]] <- set_fixed_widths(
-  supplement_entries$S8$tables[[3L]],
-  c(1.50, 3.00, 3.00)
-)
-supplement_entries$S8$tables[[3L]] <- set_table_properties(
-  supplement_entries$S8$tables[[3L]],
+supplement_entries$S7$tables[[3L]] <- set_table_properties(
+  supplement_entries$S7$tables[[3L]],
   layout = "fixed",
   width = 1,
   align = "left",
@@ -1896,20 +1822,20 @@ supplement_entries$S8$tables[[3L]] <- set_table_properties(
   )
 )
 
-# S9. Leave-one-high-volume-location-out sensitivity.
-supplement_entries$S9$tables[[1L]] <- set_fixed_widths(
-  supplement_entries$S9$tables[[1L]],
-  c(1.15, 0.50, 0.55, 0.50, 0.50, 0.50, 0.80, 0.80, 0.90, 0.90, 0.90, 0.90)
+# S8. Leave-one-high-volume-location-out sensitivity.
+supplement_entries$S8$tables[[1L]] <- set_fixed_widths(
+  supplement_entries$S8$tables[[1L]],
+  c(0.76, 0.61, 0.61, 0.61, 0.52, 0.58, 0.81, 0.90, 0.81, 1.08, 0.81, 0.90)
 )
 
-# S10. Sampling-date and western-boundary robustness.
-supplement_entries$S10$tables[[1L]] <- set_fixed_widths(
-  supplement_entries$S10$tables[[1L]],
-  c(1.70, 2.50, 0.90, 0.55, 0.55)
+# S9. Sampling-date and western-boundary robustness.
+supplement_entries$S9$tables[[1L]] <- set_fixed_widths(
+  supplement_entries$S9$tables[[1L]],
+  c(1.85, 2.35, 0.70, 0.70, 0.90)
 )
-supplement_entries$S10$tables[[2L]] <- set_fixed_widths(
-  supplement_entries$S10$tables[[2L]],
-  c(1.55, 1.00, 0.70, 0.70, 0.55, 1.40, 0.50)
+supplement_entries$S9$tables[[2L]] <- set_fixed_widths(
+  supplement_entries$S9$tables[[2L]],
+  c(1.80, 1.12, 0.78, 0.72, 0.42, 1.10, 0.56)
 )
 
 # ------------------------------------------------------------
@@ -1922,82 +1848,80 @@ bold_body_column <- function(ft, column) {
   bold(ft, j = column, part = "body")
 }
 
-# S1. Demographic composition.
+# S1. Supporting-species demographic uncertainty.
 supplement_entries$S1$tables[[1L]] <- bold_body_column(
   supplement_entries$S1$tables[[1L]], "Species"
 )
 
-# S2. Supporting-species demographic uncertainty.
+# S2. Primary age-specific geographic slopes.
 supplement_entries$S2$tables[[1L]] <- bold_body_column(
   supplement_entries$S2$tables[[1L]], "Species"
 )
 
-# S3. Primary age-specific geographic slopes.
+# S3. Geographic sampling support.
 supplement_entries$S3$tables[[1L]] <- bold_body_column(
   supplement_entries$S3$tables[[1L]], "Species"
 )
 
-# S4. Geographic sampling support.
+# S4. Primary pairwise interspecific contrasts.
 supplement_entries$S4$tables[[1L]] <- bold_body_column(
-  supplement_entries$S4$tables[[1L]], "Species"
+  supplement_entries$S4$tables[[1L]], "Contrast"
 )
 
-# S5. Primary pairwise interspecific contrasts.
+# S5. Primary comparative GLMM fixed and random effects.
 supplement_entries$S5$tables[[1L]] <- bold_body_column(
-  supplement_entries$S5$tables[[1L]], "Contrast"
+  supplement_entries$S5$tables[[1L]], "Term"
+)
+supplement_entries$S5$tables[[2L]] <- bold_body_column(
+  supplement_entries$S5$tables[[2L]], "Random effect"
 )
 
-# S6. Primary comparative GLMM fixed and random effects.
+# S6. GAMM nonlinear-spatial sensitivity.
 supplement_entries$S6$tables[[1L]] <- bold_body_column(
-  supplement_entries$S6$tables[[1L]], "Term"
-)
-supplement_entries$S6$tables[[2L]] <- bold_body_column(
-  supplement_entries$S6$tables[[2L]], "Random effect"
+  supplement_entries$S6$tables[[1L]], "Species"
 )
 
-# S7. GAMM nonlinear-spatial sensitivity.
+# S7. Temporal-confounding robustness.
 supplement_entries$S7$tables[[1L]] <- bold_body_column(
-  supplement_entries$S7$tables[[1L]], "Species"
+  supplement_entries$S7$tables[[1L]], "Test"
+)
+supplement_entries$S7$tables[[2L]] <- bold_body_column(
+  supplement_entries$S7$tables[[2L]], "Comparison"
+)
+supplement_entries$S7$tables[[3L]] <- bold_body_column(
+  supplement_entries$S7$tables[[3L]], "Species"
 )
 
-# S8. Temporal-confounding robustness.
+# S8. Leave-one-high-volume-location-out sensitivity.
 supplement_entries$S8$tables[[1L]] <- bold_body_column(
-  supplement_entries$S8$tables[[1L]], "Test"
-)
-supplement_entries$S8$tables[[2L]] <- bold_body_column(
-  supplement_entries$S8$tables[[2L]], "Comparison"
-)
-supplement_entries$S8$tables[[3L]] <- bold_body_column(
-  supplement_entries$S8$tables[[3L]], "Species"
+  supplement_entries$S8$tables[[1L]], "Omitted location"
 )
 
-# S9. Leave-one-high-volume-location-out sensitivity.
+# S9. Sampling-date and western-boundary robustness.
 supplement_entries$S9$tables[[1L]] <- bold_body_column(
-  supplement_entries$S9$tables[[1L]], "Omitted location"
+  supplement_entries$S9$tables[[1L]], "Test"
 )
-
-# S10. Sampling-date and western-boundary robustness.
-supplement_entries$S10$tables[[1L]] <- bold_body_column(
-  supplement_entries$S10$tables[[1L]], "Test"
-)
-supplement_entries$S10$tables[[2L]] <- bold_body_column(
-  supplement_entries$S10$tables[[2L]], "Species"
+supplement_entries$S9$tables[[2L]] <- bold_body_column(
+  supplement_entries$S9$tables[[2L]], "Species"
 )
 
 # ============================================================
 # 4. FINAL TABLE ORDER AND PAGE GROUPING
 #
-# Tables are stored and written in final numerical order. S1 and S2 share the
-# first landscape page; each remaining table begins on a new page.
+# Tables are stored and written in final numerical order. Each table begins
+# on a new page.
 # ============================================================
 
 supplement_page_groups <- list(
   list(
     orientation = "landscape",
     blocks = list(
-      supplement_entries$S1,
-      supplement_entries$S2
+      supplement_entries$S1
     )
+  ),
+  list(
+    orientation = "portrait",
+    blocks = list(supplement_entries$S2)
   ),
   list(
     orientation = "portrait",
@@ -2012,11 +1936,11 @@ supplement_page_groups <- list(
     blocks = list(supplement_entries$S5)
   ),
   list(
-    orientation = "portrait",
+    orientation = "landscape",
     blocks = list(supplement_entries$S6)
   ),
   list(
-    orientation = "landscape",
+    orientation = "portrait",
     blocks = list(supplement_entries$S7)
   ),
   list(
@@ -2024,12 +1948,8 @@ supplement_page_groups <- list(
     blocks = list(supplement_entries$S8)
   ),
   list(
-    orientation = "landscape",
-    blocks = list(supplement_entries$S9)
-  ),
-  list(
     orientation = "portrait",
-    blocks = list(supplement_entries$S10)
+    blocks = list(supplement_entries$S9)
   )
 )
 
@@ -2039,7 +1959,7 @@ stopifnot(
     supplement_page_groups,
     function(x) length(x$blocks),
     integer(1)
-  )) == 10L
+  )) == 9L
 )
 
 # ============================================================

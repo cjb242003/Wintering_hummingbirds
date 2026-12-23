@@ -1018,6 +1018,7 @@ date_covariate_model <- lme4::glmer(
   nAGQ = 1,
   control = lme4::glmerControl(
     optimizer = "bobyqa",
+    calc.derivs = FALSE,
     optCtrl = list(
       maxfun = 2e5
     )
@@ -1276,8 +1277,49 @@ spatial_test_by_species <- dplyr::bind_rows(
   )
 )
 
+# Refit the primary model with derivative-based convergence checks turned on.
+# lme4 skips these checks by default for models with 20 or more parameters.
+# This refit is used only to check convergence, not for any reported estimates.
+convergence_check_model <- lme4::glmer(
+  formula(m_comparative_full),
+  data = comparative_df,
+  family = binomial,
+  nAGQ = 1,
+  control = lme4::glmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(
+      maxfun = 2e5
+    ),
+    check.conv.nparmax = Inf
+  )
+)
+
+convergence_check_message <-
+  convergence_check_model@optinfo$conv$lme4$messages
+
+primary_convergence_check <- data.frame(
+  Convergence_message =
+    if (is.null(convergence_check_message)) {
+      NA_character_
+    } else {
+      paste(convergence_check_message, collapse = " | ")
+    },
+  Max_abs_gradient = max(
+    abs(convergence_check_model@optinfo$derivs$gradient)
+  ),
+  Singular = lme4::isSingular(convergence_check_model, tol = 1e-4),
+  Max_abs_fixef_difference = max(
+    abs(
+      lme4::fixef(convergence_check_model) -
+        lme4::fixef(m_comparative_full)
+    )
+  )
+)
+
+print(primary_convergence_check)
+
 comparative_primary_diagnostics <- list(
-  convergence = comparative_primary$convergence,
+  convergence = primary_convergence_check,
   observation_level = dharma_observation_level,
   location_level = dharma_location_level,
   spatial_by_species = spatial_test_by_species
@@ -1572,7 +1614,7 @@ if (!force_recompute_gamms && file.exists(gamm_results_cache_file)) {
   
   
   # ----------------------------------------------------------
-  # Extract model metadata for Supplementary Material Table S7
+  # Extract model metadata for Supplementary Material Table S6
   # ----------------------------------------------------------
   
   gamm_model_metadata <- bind_rows(

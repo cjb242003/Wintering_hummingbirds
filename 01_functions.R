@@ -561,6 +561,9 @@ fit_comparative_age_sex_model <- function(
     nAGQ = 1,
     control = lme4::glmerControl(
       optimizer = optimizer,
+      # Skip the finite-difference derivatives so that standard errors are
+      # calculated the same way in every lme4 version.
+      calc.derivs = FALSE,
       optCtrl = list(maxfun = maxfun)
     )
   )
@@ -822,6 +825,9 @@ fit_temporal_comparative_robustness <- function(
     nAGQ = 1,
     control = lme4::glmerControl(
       optimizer = optimizer,
+      # Skip the finite-difference derivatives so that standard errors are
+      # calculated the same way in every lme4 version.
+      calc.derivs = FALSE,
       optCtrl = list(maxfun = maxfun)
     )
   )

@@ -21,8 +21,8 @@ The code in this repository is released under the MIT License. See [`LICENSE`](L
 - `01_functions.R` — reusable data-preparation, model-fitting, and robustness-analysis functions.
 - `02_primary_analysis.R` — reads the BBL data, builds the six species datasets, fits the primary three-species GLMM, summarizes the structure and record-type composition of the primary dataset, and calculates response-scale effect sizes reported in the manuscript.
 - `03_sensitivity_analysis.R` — runs missing-data bounds, January age-classification checks, day-of-window and western-boundary sensitivity analyses, temporal-confounding analyses, leave-one-high-volume-location-out analyses, primary-model diagnostics including residual spatial autocorrelation, geographic variance-retention calculations, and nonlinear spatial GAMM sensitivity analyses.
-- `04_figures.R` — generates Figures 1–4 and saves each figure as both PNG and vector PDF. Also generates Table 1.
-- `05_supplement.R` — generates Supplementary Tables S1–S10 and saves them as `Supplementary_Tables.docx`.
+- `04_figures.R` — generates Figures 1–3 and saves each figure as both PNG and vector PDF. Also generates Tables 1 and 2.
+- `05_supplement.R` — generates Supplementary Tables S1–S9 and saves them as `Supplementary_Tables.docx`.
 - `gamm_results_PRIMARY_NOV15_DEC31_EPSG5070.rds` — cached results from the final nonlinear spatial GAMM analyses and basis-dimension checks.
 
 ## Input data
@@ -76,6 +76,10 @@ On the machine described in the session information below:
 - `03_sensitivity_analysis.R` — approximately 10 minutes when the GAMM cache is present, and approximately 90 minutes when the GAMMs are refit from scratch.
 - `04_figures.R` and `05_supplement.R` — approximately 1 minute each.
 
+## Standard errors and convergence
+
+The GLMMs are fit with `calc.derivs = FALSE`, so standard errors do not depend on the `lme4` version. By default, versions of `lme4` that calculate derivatives for models of this size give slightly different standard errors, which can change confidence limits and *P* values by about 0.01. `03_sensitivity_analysis.R` refits the primary model with the convergence checks turned on and prints the maximum absolute gradient reported in the manuscript.
+
 ## GAMM results cache
 
 The nonlinear spatial GAMMs and `mgcv::k.check()` calculations in `03_sensitivity_analysis.R` are substantially more computationally expensive than the other analyses. Their downstream results are stored in:
@@ -84,7 +88,7 @@ The nonlinear spatial GAMMs and `mgcv::k.check()` calculations in `03_sensitivit
 
 The archived repository includes the cache used for the final analyses. When this file exists and its stored data signature and settings match the current primary analysis, `03_sensitivity_analysis.R` loads the cached results instead of refitting the GAMMs or rerunning the basis-dimension checks. If the cache is absent, the script fits the GAMMs, runs the checks, and creates the cache. Set `force_recompute_gamms <- TRUE` in `03_sensitivity_analysis.R` only when a complete GAMM rerun is intended.
 
-`05_supplement.R` reads the same cache to construct Supplementary Table S7 and verifies that it matches the current analysis data and GAMM settings.
+`05_supplement.R` reads the same cache to construct Supplementary Table S6 and verifies that it matches the current analysis data and GAMM settings.
 
 ## Main outputs
 
@@ -93,8 +97,8 @@ Running `04_figures.R` creates:
 - `Figure1.png` and `Figure1.pdf`
 - `Figure2.png` and `Figure2.pdf`
 - `Figure3.png` and `Figure3.pdf`
-- `Figure4.png` and `Figure4.pdf`
 - `Table1.docx`
+- `Table2.docx`
 
 Running `05_supplement.R` creates:
 

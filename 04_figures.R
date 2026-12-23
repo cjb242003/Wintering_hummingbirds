@@ -1,13 +1,13 @@
 # ============================================================
 # 04_figures.R
-# Generate Figures 1-4 and main-text Table 1 from the fitted primary analysis objects.
+# Generate Figures 1-3 and main-text Tables 1-2 from the fitted primary analysis objects.
 # Run 02_primary_analysis.R first.
 #
 # Figure 1: geographic sampling coverage for the three focal species
-# Figure 2: age x sex composition for all six study species
-# Figure 3: model-predicted P(Female) by species and age class
-# Figure 4: age-specific latitude and longitude slopes
-# Table 1: within-species immature-adult differences in geographic slopes
+# Figure 2: model-predicted P(Female) by species and age class
+# Figure 3: age-specific latitude and longitude slopes
+# Table 1: demographic composition for all six study species
+# Table 2: within-species immature-adult differences in geographic slopes
 # ============================================================
 
 
@@ -87,7 +87,7 @@ stopifnot(
 )
 
 
-# Load map boundaries shared by Figures 1 and 3.
+# Load map boundaries shared by Figures 1 and 2.
 us_states <- map_data("state")
 
 world_map <- map_data("world") %>%
@@ -331,7 +331,50 @@ fig1_ylim <- c(
 
 
 # ------------------------------------------------------------
-# 1.4 Build Figure 1
+# 1.4 Define map labels, scale bar, and north arrow
+# ------------------------------------------------------------
+
+# Coordinates are longitude and latitude in decimal degrees.
+fig1_labels <- data.frame(
+  x = c(-90, -74, -97.3, -79.4, -100),
+  y = c(27.2, 31.5, 41.3, 45.2, 25.2),
+  label = c(
+    "Gulf of Mexico",
+    "Atlantic\nOcean",
+    "United States",
+    "Canada",
+    "Mexico"
+  ),
+  type = c(
+    "water",
+    "water",
+    "country",
+    "country",
+    "country"
+  )
+)
+
+# The maps use unprojected coordinates, so east-west distance per degree
+# varies with latitude. The bar is calculated at the central map latitude,
+# which is also where coord_sf() sets the aspect ratio.
+fig1_scale_km <- 500
+fig1_scale_lat <- mean(fig1_ylim)
+fig1_scale_width <- fig1_scale_km / (
+  111.32 * cos(fig1_scale_lat * pi / 180)
+)
+fig1_scale_xmax <- -70
+fig1_scale_xmin <- fig1_scale_xmax - fig1_scale_width
+fig1_scale_y <- 25.2
+
+message(
+  "Figure 1 scale bar calculated at ",
+  round(fig1_scale_lat, 1),
+  " degrees N."
+)
+
+
+# ------------------------------------------------------------
+# 1.5 Build Figure 1
 # ------------------------------------------------------------
 
 fig1 <- ggplot() +
@@ -366,6 +409,67 @@ fig1 <- ggplot() +
     color = "white",
     linewidth = 0.1
   ) +
+  geom_text(
+    data = fig1_labels[fig1_labels$type == "water", ],
+    aes(
+      x = x,
+      y = y,
+      label = label
+    ),
+    inherit.aes = FALSE,
+    colour = "steelblue4",
+    fontface = "italic",
+    size = 3,
+    lineheight = 0.9
+  ) +
+  geom_text(
+    data = fig1_labels[fig1_labels$type == "country", ],
+    aes(
+      x = x,
+      y = y,
+      label = label
+    ),
+    inherit.aes = FALSE,
+    colour = "grey30",
+    size = 3
+  ) +
+  # Scale bar
+  annotate(
+    "segment",
+    x = fig1_scale_xmin,
+    xend = fig1_scale_xmax,
+    y = fig1_scale_y,
+    yend = fig1_scale_y,
+    linewidth = 0.8
+  ) +
+  annotate(
+    "text",
+    x = (fig1_scale_xmin + fig1_scale_xmax) / 2,
+    y = fig1_scale_y + 0.8,
+    label = paste(fig1_scale_km, "km"),
+    size = 3
+  ) +
+  # North arrow
+  annotate(
+    "segment",
+    x = fig1_scale_xmax - 0.6,
+    xend = fig1_scale_xmax - 0.6,
+    y = 27.2,
+    yend = 29.2,
+    linewidth = 0.6,
+    arrow = grid::arrow(
+      length = grid::unit(2, "mm"),
+      type = "closed"
+    )
+  ) +
+  annotate(
+    "text",
+    x = fig1_scale_xmax - 0.6,
+    y = 30,
+    label = "N",
+    fontface = "bold",
+    size = 3.2
+  ) +
   facet_wrap(
     ~ Species,
     ncol = 2
@@ -390,7 +494,10 @@ fig1 <- ggplot() +
       1000
     ),
     labels = scales::comma,
-    name = "Records per 100 x 100 km cell"
+    name = paste0(
+      "Number of records per 100 \u00d7 100 km cell\n",
+      "(actual counts; log-spaced colors)"
+    )
   ) +
   theme_void(
     base_size = 11
@@ -457,208 +564,172 @@ fig1 <- ggplot() +
 
 
 # ============================================================
-# FIGURE 2
-# Age x sex composition across all six study species
+# TABLE 1
+# Demographic composition for all six study species
 # ============================================================
 
 # ------------------------------------------------------------
-# 2.1 Summarize age x sex composition for each retained species
+# Summarize age and sex composition by species
 # ------------------------------------------------------------
 
-class_levels <- c(
-  "Adult Female",
-  "Adult Male",
-  "Immature Female",
-  "Immature Male"
-)
+fmt_n_pct <- function(n, total) {
+  sprintf(
+    "%s (%.0f)",
+    scales::comma(n, accuracy = 1),
+    100 * n / total
+  )
+}
 
-composition_df <- purrr::imap_dfr(
-  results[retained_display_order],
-  function(res, sp) {
-    res$data_points %>%
-      transmute(
-        Species = sp,
-        Class = case_when(
-          Immature == 0 & Female == 1 ~ "Adult Female",
-          Immature == 0 & Female == 0 ~ "Adult Male",
-          Immature == 1 & Female == 1 ~ "Immature Female",
-          Immature == 1 & Female == 0 ~ "Immature Male"
-        )
-      ) %>%
-      count(
-        Species,
-        Class,
-        name = "N"
-      )
+
+table_1 <- purrr::map_dfr(
+  retained_display_order,
+  function(sp) {
+    d <- results[[sp]]$data_points
+    
+    n_total <- nrow(d)
+    n_adult <- sum(d$Immature == 0)
+    n_immature <- sum(d$Immature == 1)
+    n_female <- sum(d$Female == 1)
+    n_adult_female <- sum(d$Immature == 0 & d$Female == 1)
+    n_immature_female <- sum(d$Immature == 1 & d$Female == 1)
+    
+    tibble(
+      Species = ifelse(sp == "Allen's", "Allen’s", sp),
+      n = scales::comma(n_total, accuracy = 1),
+      Adult = fmt_n_pct(n_adult, n_total),
+      Immature = fmt_n_pct(n_immature, n_total),
+      Female_overall = fmt_n_pct(n_female, n_total),
+      Adult_female = fmt_n_pct(n_adult_female, n_adult),
+      Immature_female = fmt_n_pct(n_immature_female, n_immature)
+    )
   }
+)
+
+
+# ------------------------------------------------------------
+# Format Table 1
+# ------------------------------------------------------------
+
+# Match the figure captions: bold label followed by regular text.
+table_caption_label_fp <- fp_text(
+  font.family = "Times New Roman",
+  font.size = 12,
+  bold = TRUE,
+  italic = FALSE
+)
+
+table_caption_text_fp <- fp_text(
+  font.family = "Times New Roman",
+  font.size = 12,
+  bold = FALSE,
+  italic = FALSE
+)
+
+# Italicize n in the column headings.
+table_1_headers <- c(
+  Adult = "Adult, ",
+  Immature = "Immature, ",
+  Female_overall = "Female overall, ",
+  Adult_female = "Adult female, ",
+  Immature_female = "Immature female, "
+)
+
+ft_table_1 <- flextable(
+  table_1
 ) %>%
-  complete(
-    Species = retained_display_order,
-    Class = class_levels,
-    fill = list(N = 0)
-  ) %>%
-  group_by(Species) %>%
-  mutate(
-    Total = sum(N),
-    Prop = N / Total
-  ) %>%
-  ungroup() %>%
-  mutate(
-    Species = factor(
-      Species,
-      levels = rev(retained_display_order)
-    ),
-    Class = factor(
-      Class,
-      levels = class_levels
+  flextable::compose(
+    j = "n",
+    part = "header",
+    value = as_paragraph(as_i("n"))
+  )
+
+for (column in names(table_1_headers)) {
+  ft_table_1 <- flextable::compose(
+    ft_table_1,
+    j = column,
+    part = "header",
+    value = as_paragraph(
+      table_1_headers[[column]],
+      as_i("n"),
+      "\u00a0(%)"
     )
   )
+}
 
-
-# ------------------------------------------------------------
-# 2.2 Define species labels and demographic-class colors
-# ------------------------------------------------------------
-
-species_labels <- composition_df %>%
-  distinct(
-    Species,
-    Total
+ft_table_1 <- ft_table_1 %>%
+  align(
+    align = "left",
+    part = "all"
   ) %>%
-  mutate(
-    label = paste0(
-      as.character(Species),
-      "  (n = ",
-      scales::comma(Total),
-      ")"
-    )
-  )
-
-label_vector <- setNames(
-  species_labels$label,
-  species_labels$Species
-)
-
-
-class_colors <- c(
-  "Immature Male" = "#56B4E9",
-  "Immature Female" = "#E69F00",
-  "Adult Male" = "#0072B2",
-  "Adult Female" = "#D55E00"
-)
-
-
-# ------------------------------------------------------------
-# 2.3 Build Figure 2
-# ------------------------------------------------------------
-
-fig2 <- ggplot(
-  composition_df,
-  aes(
-    x = Prop,
-    y = Species,
-    fill = Class
-  )
-) +
-  geom_col(
-    width = 0.72,
-    color = "white",
-    linewidth = 0.25
-  ) +
-  geom_text(
-    aes(
-      label = ifelse(
-        Prop >= 0.07,
-        scales::percent(
-          Prop,
-          accuracy = 1
+  valign(
+    valign = "center",
+    part = "all"
+  ) %>%
+  bold(
+    part = "header"
+  ) %>%
+  border_remove() %>%
+  font(
+    fontname = "Times New Roman",
+    part = "all"
+  ) %>%
+  fontsize(
+    size = 12,
+    part = "all"
+  ) %>%
+  set_table_properties(
+    layout = "fixed"
+  ) %>%
+  width(
+    j = "Species",
+    width = 1.15
+  ) %>%
+  width(
+    j = "n",
+    width = 0.60
+  ) %>%
+  width(
+    j = names(table_1_headers),
+    width = 0.95
+  ) %>%
+  set_caption(
+    caption = as_paragraph(
+      as_chunk(
+        "Table 1.",
+        props = table_caption_label_fp
+      ),
+      as_chunk(
+        paste0(
+          " Demographic composition of hummingbird records for the six ",
+          "study species. Only records with classifiable age and known sex ",
+          "are included. Female percentages are shown overall and within ",
+          "age classes."
         ),
-        ""
+        props = table_caption_text_fp
       )
-    ),
-    position = position_stack(
-      vjust = 0.5
-    ),
-    size = 3.1
-  ) +
-  scale_fill_manual(
-    values = class_colors,
-    breaks = c(
-      "Immature Male",
-      "Immature Female",
-      "Adult Male",
-      "Adult Female"
-    ),
-    name = NULL
-  ) +
-  scale_x_continuous(
-    labels = scales::percent_format(
-      accuracy = 10
-    ),
-    breaks = seq(
-      0,
-      1,
-      0.2
-    ),
-    limits = c(
-      0,
-      1
-    ),
-    expand = c(
-      0,
-      0
-    )
-  ) +
-  scale_y_discrete(
-    labels = label_vector
-  ) +
-  labs(
-    x = "Proportion of classifiable records",
-    y = NULL
-  ) +
-  theme_classic(
-    base_size = 11
-  ) +
-  theme(
-    legend.position = "top",
-    legend.title = element_text(
-      size = 11,
-      face = "plain",
-      margin = margin(
-        b = 10
-      )
-    ),
-    legend.text = element_text(
-      size = 9
-    ),
-    legend.box.margin = margin(
-      b = 4,
-      unit = "mm"
-    ),
-    axis.text.x = element_text(
-      size = 10
-    ),
-    axis.text.y = element_text(
-      size = 10
-    ),
-    axis.title.x = element_text(
-      size = 11
-    ),
-    panel.grid.major.x = element_line(
-      linewidth = 0.2,
-      color = "grey90"
-    ),
-    plot.margin = margin(
-      t = 20,
-      r = 20,
-      b = 20,
-      l = 20,
-      unit = "pt"
     )
   )
+
+
+# ------------------------------------------------------------
+# Export Table 1
+# ------------------------------------------------------------
+
+table_1_doc <- read_docx()
+
+table_1_doc <- body_add_flextable(
+  table_1_doc,
+  ft_table_1
+)
+
+print(
+  table_1_doc,
+  target = "Table1.docx"
+)
 
 
 # ============================================================
-# FIGURE 3
+# FIGURE 2
 # Model-predicted P(Female)
 #
 # Predictions are shown only in 100 × 100 km cells containing at least one
@@ -671,14 +742,14 @@ fig2 <- ggplot(
 #   filled circle = ≥10 records
 # ============================================================
 
-fig3_cell_km <- 100
+fig2_cell_km <- 100
 
 
 # ------------------------------------------------------------
 # Build a reproducible common grid from all qualifying focal-species records.
 # ------------------------------------------------------------
 
-fig3_raw <- fread(
+fig2_raw <- fread(
   csv_file,
   select = c(
     "band",
@@ -692,53 +763,53 @@ fig3_raw <- fread(
   )
 )
 
-fig3_lookup <- data.table(
+fig2_lookup <- data.table(
   Species = names(species_ids),
   species_id = as.integer(
     species_ids
   )
 )
 
-fig3_raw <- merge(
-  fig3_raw,
-  fig3_lookup,
+fig2_raw <- merge(
+  fig2_raw,
+  fig2_lookup,
   by = "species_id"
 )
 
-fig3_raw <- fig3_raw[
+fig2_raw <- fig2_raw[
   Species %in%
     focal_display_order
 ]
 
-fig3_raw[, event_year :=
+fig2_raw[, event_year :=
            as.integer(
              event_year
            )]
 
-fig3_raw[, event_month :=
+fig2_raw[, event_month :=
            as.integer(
              event_month
            )]
 
-fig3_raw[, event_day :=
+fig2_raw[, event_day :=
            as.integer(
              event_day
            )]
 
 
-fig3_date_keep <- in_month_day_window(
-  month = fig3_raw$event_month,
-  day = fig3_raw$event_day,
+fig2_date_keep <- in_month_day_window(
+  month = fig2_raw$event_month,
+  day = fig2_raw$event_day,
   start_month = primary_start_month,
   start_day = primary_start_day,
   end_month = primary_end_month,
   end_day = primary_end_day
 )
 
-fig3_raw <- fig3_raw[
+fig2_raw <- fig2_raw[
   iso_country %in% countries_keep &
     event_month %in% months_keep &
-    fig3_date_keep &
+    fig2_date_keep &
     is.finite(lat_dd) &
     is.finite(lon_dd) &
     lon_dd >= lon_min &
@@ -748,12 +819,12 @@ fig3_raw <- fig3_raw[
 ]
 
 # Missing day is used only for ordering after date-window filtering.
-fig3_raw[
+fig2_raw[
   is.na(event_day),
   event_day := 15L
 ]
 
-fig3_raw[, dt :=
+fig2_raw[, dt :=
            as.IDate(
              sprintf(
                "%04d-%02d-%02d",
@@ -763,30 +834,30 @@ fig3_raw[, dt :=
              )
            )]
 
-fig3_raw <- fig3_raw[
+fig2_raw <- fig2_raw[
   !is.na(dt) &
     !is.na(band)
 ]
 
-fig3_winter_fun <- infer_season_year_fun(
+fig2_winter_fun <- infer_season_year_fun(
   months_keep
 )
 
-fig3_raw[, winter_year :=
-           fig3_winter_fun(
+fig2_raw[, winter_year :=
+           fig2_winter_fun(
              event_year,
              event_month
            )]
 
 setorder(
-  fig3_raw,
+  fig2_raw,
   Species,
   band,
   winter_year,
   dt
 )
 
-fig3_records <- fig3_raw[
+fig2_records <- fig2_raw[
   ,
   .SD[1L],
   by = .(
@@ -797,8 +868,8 @@ fig3_records <- fig3_raw[
 ]
 
 
-fig3_pts_5070 <- st_as_sf(
-  fig3_records,
+fig2_pts_5070 <- st_as_sf(
+  fig2_records,
   coords = c(
     "lon_dd",
     "lat_dd"
@@ -811,23 +882,23 @@ fig3_pts_5070 <- st_as_sf(
   )
 
 
-cell_m <- fig3_cell_km * 1000
-fig3_bbox <- st_bbox(
-  fig3_pts_5070
+cell_m <- fig2_cell_km * 1000
+fig2_bbox <- st_bbox(
+  fig2_pts_5070
 )
 
 x0 <- floor(
-  fig3_bbox["xmin"] /
+  fig2_bbox["xmin"] /
     cell_m
 ) * cell_m
 
 y0 <- floor(
-  fig3_bbox["ymin"] /
+  fig2_bbox["ymin"] /
     cell_m
 ) * cell_m
 
-fig3_grid_geom <- st_make_grid(
-  fig3_pts_5070,
+fig2_grid_geom <- st_make_grid(
+  fig2_pts_5070,
   cellsize = cell_m,
   what = "polygons",
   square = TRUE,
@@ -837,11 +908,11 @@ fig3_grid_geom <- st_make_grid(
   )
 )
 
-fig3_grid <- st_sf(
+fig2_grid <- st_sf(
   cell_id = seq_along(
-    fig3_grid_geom
+    fig2_grid_geom
   ),
-  geometry = fig3_grid_geom
+  geometry = fig2_grid_geom
 )
 
 
@@ -849,7 +920,7 @@ fig3_grid <- st_sf(
 # Count age-specific sampling support from the primary model data.
 # ------------------------------------------------------------
 
-fig3_model_pts <- st_as_sf(
+fig2_model_pts <- st_as_sf(
   comparative_df,
   coords = c(
     "lon_dd",
@@ -862,9 +933,9 @@ fig3_model_pts <- st_as_sf(
     5070
   )
 
-fig3_age_counts <- st_join(
-  fig3_model_pts,
-  fig3_grid,
+fig2_age_counts <- st_join(
+  fig2_model_pts,
+  fig2_grid,
   join = st_within,
   left = FALSE
 ) %>%
@@ -910,9 +981,9 @@ fig3_age_counts <- st_join(
     )
   )
 
-fig3_support_sf <- fig3_grid %>%
+fig2_support_sf <- fig2_grid %>%
   inner_join(
-    fig3_age_counts,
+    fig2_age_counts,
     by = "cell_id"
   )
 
@@ -921,14 +992,14 @@ fig3_support_sf <- fig3_grid %>%
 # Calculate population-level fixed-effect predictions at cell centers.
 # ------------------------------------------------------------
 
-predict_fig3_species <- function(
+predict_fig2_species <- function(
     species_name
 ) {
   
   predict_age <- function(
     age_name
   ) {
-    cells <- fig3_support_sf %>%
+    cells <- fig2_support_sf %>%
       filter(
         Species == species_name,
         Age == age_name
@@ -1030,7 +1101,7 @@ predicted_sf <- do.call(
   rbind,
   lapply(
     focal_display_order,
-    predict_fig3_species
+    predict_fig2_species
   )
 )
 
@@ -1067,7 +1138,7 @@ stopifnot(
   )
 )
 
-fig3_support_record_check <- fig3_age_counts %>%
+fig2_support_record_check <- fig2_age_counts %>%
   group_by(
     Species,
     Age
@@ -1091,7 +1162,7 @@ fig3_support_record_check <- fig3_age_counts %>%
     Age
   )
 
-fig3_model_record_check <- comparative_df %>%
+fig2_model_record_check <- comparative_df %>%
   transmute(
     Species = as.character(
       Species
@@ -1113,13 +1184,13 @@ fig3_model_record_check <- comparative_df %>%
 stopifnot(
   isTRUE(
     all.equal(
-      fig3_support_record_check %>%
+      fig2_support_record_check %>%
         select(
           Species,
           Age,
           N_model = N_from_cells
         ),
-      fig3_model_record_check,
+      fig2_model_record_check,
       check.attributes = FALSE
     )
   )
@@ -1130,7 +1201,7 @@ stopifnot(
 # Sampling-support symbols and plotting extent.
 # ------------------------------------------------------------
 
-fig3_support_points <- predicted_sf %>%
+fig2_support_points <- predicted_sf %>%
   filter(
     Support %in% c(
       "5–9",
@@ -1139,9 +1210,9 @@ fig3_support_points <- predicted_sf %>%
   ) %>%
   st_centroid()
 
-fig3_support_points$Support_symbol <- factor(
+fig2_support_points$Support_symbol <- factor(
   as.character(
-    fig3_support_points$Support
+    fig2_support_points$Support
   ),
   levels = c(
     "5–9",
@@ -1151,53 +1222,53 @@ fig3_support_points$Support_symbol <- factor(
 
 
 # Set the plotting extent to include every occupied species x age cell.
-fig3_extent_all <- predicted_sf %>%
+fig2_extent_all <- predicted_sf %>%
   st_transform(
     4326
   )
 
-fig3_bbox_all <- st_bbox(
-  fig3_extent_all
+fig2_bbox_all <- st_bbox(
+  fig2_extent_all
 )
 
-fig3_extent_pad <- 1.0
+fig2_extent_pad <- 1.0
 
-fig3_xlim <- c(
+fig2_xlim <- c(
   min(
     -100,
     unname(
-      fig3_bbox_all["xmin"]
+      fig2_bbox_all["xmin"]
     ) -
-      fig3_extent_pad
+      fig2_extent_pad
   ),
   max(
     -74,
     unname(
-      fig3_bbox_all["xmax"]
+      fig2_bbox_all["xmax"]
     ) +
-      fig3_extent_pad
+      fig2_extent_pad
   )
 )
 
-fig3_ylim <- c(
+fig2_ylim <- c(
   min(
     25,
     unname(
-      fig3_bbox_all["ymin"]
+      fig2_bbox_all["ymin"]
     ) -
-      fig3_extent_pad
+      fig2_extent_pad
   ),
   max(
     42,
     unname(
-      fig3_bbox_all["ymax"]
+      fig2_bbox_all["ymax"]
     ) +
-      fig3_extent_pad
+      fig2_extent_pad
   )
 )
 
 
-fig3 <- ggplot() +
+fig2 <- ggplot() +
   geom_path(
     data = world_map,
     aes(
@@ -1230,7 +1301,7 @@ fig3 <- ggplot() +
     linewidth = 0.20
   ) +
   geom_sf(
-    data = fig3_support_points,
+    data = fig2_support_points,
     aes(
       shape = Support_symbol
     ),
@@ -1243,8 +1314,8 @@ fig3 <- ggplot() +
     Species ~ Age
   ) +
   coord_sf(
-    xlim = fig3_xlim,
-    ylim = fig3_ylim,
+    xlim = fig2_xlim,
+    ylim = fig2_ylim,
     expand = FALSE,
     default_crs = st_crs(
       4326
@@ -1269,16 +1340,26 @@ fig3 <- ggplot() +
     labels = scales::percent,
     name = "Predicted P(Female)"
   ) +
+  # Cells with 1–4 records have no symbol on the map. They are included in the
+  # scale so the legend shows an empty cell (shape 32 is blank).
   scale_shape_manual(
     values = c(
+      "1–4" = 32,
       "5–9" = 1,
       "≥10" = 16
     ),
+    limits = c(
+      "1–4",
+      "5–9",
+      "≥10"
+    ),
     breaks = c(
+      "1–4",
       "5–9",
       "≥10"
     ),
     labels = expression(
+      1-4,
       5-9,
       "" >= 10
     ),
@@ -1293,6 +1374,26 @@ fig3 <- ggplot() +
       override.aes = list(
         size = 2.2,
         stroke = 0.45
+      ),
+      # Draw each legend key as an outlined grid cell.
+      theme = theme(
+        legend.key = element_rect(
+          fill = "white",
+          colour = "darkgray",
+          linewidth = 0.4
+        ),
+        legend.key.width = grid::unit(
+          14,
+          "pt"
+        ),
+        legend.key.height = grid::unit(
+          14,
+          "pt"
+        ),
+        legend.key.spacing.y = grid::unit(
+          5,
+          "pt"
+        )
       )
     )
   ) +
@@ -1355,7 +1456,7 @@ fig3 <- ggplot() +
 
 
 # ============================================================
-# FIGURE 4
+# FIGURE 3
 # Age-specific geographic slopes from the primary comparative GLMM
 #
 # Slopes are changes in log-odds of a record being female per 5° increase
@@ -1379,7 +1480,7 @@ lon_ci <- get_ci_cols(
 )
 
 
-fig4_df <- bind_rows(
+fig3_df <- bind_rows(
   latitude_slopes %>%
     transmute(
       Species = as.character(
@@ -1435,23 +1536,23 @@ fig4_df <- bind_rows(
   )
 
 
-fig4_xmax <- max(
+fig3_xmax <- max(
   abs(
     c(
-      fig4_df$conf.low,
-      fig4_df$conf.high
+      fig3_df$conf.low,
+      fig3_df$conf.high
     )
   ),
   na.rm = TRUE
 )
 
-fig4_xmax <- ceiling(
-  fig4_xmax * 10
+fig3_xmax <- ceiling(
+  fig3_xmax * 10
 ) / 10
 
 
-fig4 <- ggplot(
-  fig4_df,
+fig3 <- ggplot(
+  fig3_df,
   aes(
     x = estimate,
     y = Species
@@ -1480,12 +1581,12 @@ fig4 <- ggplot(
   ) +
   coord_cartesian(
     xlim = c(
-      -fig4_xmax,
-      fig4_xmax
+      -fig3_xmax,
+      fig3_xmax
     )
   ) +
   labs(
-    x = "Change in log-odds of female per 5 degrees geographic change (95% CI)",
+    x = "Change in log-odds of female per 5 degrees geographic change (95% C.I.)",
     y = NULL
   ) +
   theme_classic(
@@ -1532,7 +1633,7 @@ fig4 <- ggplot(
 
 
 # ============================================================
-# TABLE 1
+# TABLE 2
 # Within-species immature-adult differences in geographic slopes
 # ============================================================
 
@@ -1567,7 +1668,7 @@ fmt_p_manuscript <- function(x) {
 # Latitude contrasts
 # ------------------------------------------------------------
 
-table_1_lat <- standardize_emm(
+table_2_lat <- standardize_emm(
   comparative_primary$latitude_age_differences,
   "Latitude",
   "Immature – Adult"
@@ -1590,7 +1691,7 @@ table_1_lat <- standardize_emm(
 # Longitude contrasts
 # ------------------------------------------------------------
 
-table_1_lon <- standardize_emm(
+table_2_lon <- standardize_emm(
   comparative_primary$longitude_age_differences,
   "Longitude",
   "Immature – Adult"
@@ -1613,9 +1714,9 @@ table_1_lon <- standardize_emm(
 # Combine latitude and longitude contrasts
 # ------------------------------------------------------------
 
-table_1 <- table_1_lat %>%
+table_2 <- table_2_lat %>%
   left_join(
-    table_1_lon,
+    table_2_lon,
     by = "Species"
   ) %>%
   mutate(
@@ -1633,18 +1734,18 @@ table_1 <- table_1_lat %>%
 
 
 # ------------------------------------------------------------
-# Format Table 1
+# Format Table 2
 # ------------------------------------------------------------
 
-ft_table_1 <- flextable(
-  table_1
+ft_table_2 <- flextable(
+  table_2
 ) %>%
   
   set_header_labels(
     Species = "Species",
-    Latitude_difference = "Difference (95% CI)",
+    Latitude_difference = "Difference (95% C.I.)",
     Latitude_P = "P",
-    Longitude_difference = "Difference (95% CI)",
+    Longitude_difference = "Difference (95% C.I.)",
     Longitude_P = "P"
   ) %>%
   
@@ -1686,8 +1787,14 @@ ft_table_1 <- flextable(
   
   border_remove() %>%
   
+  # Use one typeface for all cells, including those with Unicode minus signs.
+  font(
+    fontname = "Times New Roman",
+    part = "all"
+  ) %>%
+  
   fontsize(
-    size = 11,
+    size = 12,
     part = "all"
   ) %>%
   
@@ -1705,7 +1812,7 @@ ft_table_1 <- flextable(
       "Latitude_difference",
       "Longitude_difference"
     ),
-    width = 1.65
+    width = 1.75
   ) %>%
   
   width(
@@ -1713,33 +1820,42 @@ ft_table_1 <- flextable(
       "Latitude_P",
       "Longitude_P"
     ),
-    width = 0.85
+    width = 0.80
   ) %>%
   
   set_caption(
-    caption = paste0(
-      "Table 1. Within-species immature–adult differences in geographic ",
-      "sex-ratio slopes. Estimates are immature minus adult slope ",
-      "differences per 5° increase in latitude or longitude; positive ",
-      "values indicate more positive slopes among immatures."
+    caption = as_paragraph(
+      as_chunk(
+        "Table 2.",
+        props = table_caption_label_fp
+      ),
+      as_chunk(
+        paste0(
+          " Within-species immature–adult differences in geographic ",
+          "sex-ratio slopes. Estimates are immature minus adult slope ",
+          "differences per 5° increase in latitude or longitude; positive ",
+          "values indicate more positive slopes among immatures."
+        ),
+        props = table_caption_text_fp
+      )
     )
   )
 
 
 # ------------------------------------------------------------
-# Export Table 1
+# Export Table 2
 # ------------------------------------------------------------
 
-table_1_doc <- read_docx()
+table_2_doc <- read_docx()
 
-table_1_doc <- body_add_flextable(
-  table_1_doc,
-  ft_table_1
+table_2_doc <- body_add_flextable(
+  table_2_doc,
+  ft_table_2
 )
 
 print(
-  table_1_doc,
-  target = "Table1.docx"
+  table_2_doc,
+  target = "Table2.docx"
 )
 
 # ============================================================
@@ -1762,7 +1878,7 @@ ggsave(
   "Figure2.png",
   fig2,
   width = 8,
-  height = 5,
+  height = 6,
   dpi = figure_dpi,
   bg = "white"
 )
@@ -1770,15 +1886,6 @@ ggsave(
 ggsave(
   "Figure3.png",
   fig3,
-  width = 8,
-  height = 6,
-  dpi = figure_dpi,
-  bg = "white"
-)
-
-ggsave(
-  "Figure4.png",
-  fig4,
   width = 8,
   height = 6,
   dpi = figure_dpi,
@@ -1797,21 +1904,13 @@ ggsave(
   "Figure2.pdf",
   fig2,
   width = 8,
-  height = 5,
+  height = 6,
   bg = "white"
 )
 
 ggsave(
   "Figure3.pdf",
   fig3,
-  width = 8,
-  height = 6,
-  bg = "white"
-)
-
-ggsave(
-  "Figure4.pdf",
-  fig4,
   width = 8,
   height = 6,
   bg = "white"
