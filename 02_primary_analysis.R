@@ -241,6 +241,7 @@ raw_record_data <- data.table::fread(
     "lon_dd",
     "sex_code",
     "age_code",
+    "permit",
     record_type_col
   ),
   showProgress = FALSE
@@ -446,6 +447,27 @@ record_type_summary <- data.frame(
   dplyr::mutate(
     Percent = 100 * Records / sum(Records)
   )
+
+# Count the distinct banding permit identifiers in the primary dataset.
+primary_permits <- trimws(
+  as.character(
+    selected_primary_records$permit
+  )
+)
+
+n_primary_permits <- length(
+  unique(
+    primary_permits[
+      !is.na(primary_permits) &
+        primary_permits != ""
+    ]
+  )
+)
+
+message(
+  "Distinct banding permit identifiers in the primary dataset: ",
+  n_primary_permits
+)
 
 
 # ============================================================

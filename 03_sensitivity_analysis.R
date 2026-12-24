@@ -710,12 +710,13 @@ missingness_summary_all <- data.table::rbindlist(
 
 
 # ============================================================
-# 4. JANUARY AGE-CLASSIFICATION LOSS
+# 4. JANUARY AND FEBRUARY AGE-CLASSIFICATION LOSS
 # ============================================================
 
 # Apply the focal-species filters and one-record-per-individual selection to
-# January records and summarize the resulting age-classification loss.
-raw_january <- data.table::fread(
+# January and February records and summarize the resulting age-classification
+# loss for each month, overall and by sex.
+raw_jan_feb <- data.table::fread(
   csv_file,
   select = c(
     "band",
@@ -732,14 +733,14 @@ raw_january <- data.table::fread(
   showProgress = FALSE
 )
 
-raw_january[, event_year := as.integer(event_year)]
-raw_january[, event_month := as.integer(event_month)]
-raw_january[, event_day := as.integer(event_day)]
+raw_jan_feb[, event_year := as.integer(event_year)]
+raw_jan_feb[, event_month := as.integer(event_month)]
+raw_jan_feb[, event_day := as.integer(event_day)]
 
-raw_january <- raw_january[
+raw_jan_feb <- raw_jan_feb[
   species_id %in% unname(species_ids[focal_species]) &
     iso_country %in% countries_keep &
-    event_month == 1L &
+    event_month %in% c(1L, 2L) &
     is.finite(lat_dd) &
     is.finite(lon_dd) &
     lon_dd >= lon_min &
@@ -749,14 +750,14 @@ raw_january <- raw_january[
     !is.na(band)
 ]
 
-raw_january[, Species := names(species_ids)[
+raw_jan_feb[, Species := names(species_ids)[
   match(
     species_id,
     unname(species_ids)
   )
 ]]
 
-raw_january[, Female := data.table::fifelse(
+raw_jan_feb[, Female := data.table::fifelse(
   sex_code %in% c(5L, 7L),
   1L,
   data.table::fifelse(
@@ -766,17 +767,17 @@ raw_january[, Female := data.table::fifelse(
   )
 )]
 
-raw_january[, Immature :=
+raw_jan_feb[, Immature :=
               classify_immature(
                 event_month,
                 age_code
               )]
 
-# Missing event days are used only for ordering within January.
-raw_january[, event_day_filled := event_day]
-raw_january[is.na(event_day_filled), event_day_filled := 15L]
+# Missing event days are used only for ordering within each month.
+raw_jan_feb[, event_day_filled := event_day]
+raw_jan_feb[is.na(event_day_filled), event_day_filled := 15L]
 
-raw_january[, dt := data.table::as.IDate(
+raw_jan_feb[, dt := data.table::as.IDate(
   sprintf(
     "%04d-%02d-%02d",
     event_year,
@@ -785,19 +786,20 @@ raw_january[, dt := data.table::as.IDate(
   )
 )]
 
-raw_january <- raw_january[
+raw_jan_feb <- raw_jan_feb[
   !is.na(dt)
 ]
 
 data.table::setorder(
-  raw_january,
+  raw_jan_feb,
   Species,
   band,
   event_year,
+  event_month,
   dt
 )
 
-selected_january <- raw_january[, {
+selected_jan_feb <- raw_jan_feb[, {
   known_both <- which(
     !is.na(Female) &
       !is.na(Immature)
@@ -812,10 +814,11 @@ selected_january <- raw_january[, {
 by = .(
   Species,
   band,
-  event_year
+  event_year,
+  event_month
 )]
 
-january_classification_loss_overall <- selected_january[
+jan_feb_classification_loss <- selected_jan_feb[
   ,
   .(
     N = .N,
@@ -826,26 +829,201 @@ january_classification_loss_overall <- selected_january[
       100 * mean(
         is.na(Immature)
       )
+  ),
+  by = event_month
+][
+  order(
+    event_month
   )
 ]
 
-january_unclassifiable_age_codes <- selected_january[
+# Repeat the summary by sex for records of known sex.
+jan_feb_classification_loss_by_sex <- selected_jan_feb[
+  !is.na(Female),
+  .(
+    N = .N,
+    Unclassifiable_age_N = sum(
+      is.na(Immature)
+    ),
+    Unclassifiable_age_pct =
+      100 * mean(
+        is.na(Immature)
+      )
+  ),
+  by = .(
+    event_month,
+    Sex = data.table::fifelse(
+      Female == 1L,
+      "Female",
+      "Male"
+    )
+  )
+][
+  order(
+    event_month,
+    Sex
+  )
+]
+
+jan_feb_unclassifiable_age_codes <- selected_jan_feb[
   is.na(Immature),
   .N,
   by = .(
+    event_month,
     Species,
     age_code
   )
 ][
   order(
+    event_month,
     Species,
     -N
   )
 ]
 
+print(jan_feb_classification_loss)
+print(jan_feb_classification_loss_by_sex)
+
 
 # ============================================================
-# 5. TEMPORAL-CONFOUNDING ROBUSTNESS
+# 5. OVERALL AGE AND SEX COMPOSITION CHECKS
+# ============================================================
+
+# These checks compare overall age and sex composition under alternative
+# record selections. They do not refit the geographic model.
+summarize_composition <- function(d) {
+  data.frame(
+    N = nrow(d),
+    Immature_pct = 100 * mean(d$Immature == 1L),
+    Adult_female_pct = 100 * mean(d$Female[d$Immature == 0L] == 1L),
+    Immature_female_pct = 100 * mean(d$Female[d$Immature == 1L] == 1L)
+  )
+}
+
+# Combine Rufous and Allen's Hummingbirds, which are difficult to separate.
+rufous_records <- as.data.frame(results[["Rufous"]]$data_points)
+allens_records <- as.data.frame(results[["Allen's"]]$data_points)
+
+rufous_allens_composition <- dplyr::bind_rows(
+  "Rufous" = summarize_composition(rufous_records),
+  "Rufous + Allen's" = summarize_composition(
+    dplyr::bind_rows(rufous_records, allens_records)
+  ),
+  .id = "Records"
+)
+
+# Extend the sampling period through the end of February. Records of known sex
+# are kept regardless of age, with one record per individual per winter.
+extended_records <- data.table::rbindlist(
+  list(
+    raw_primary[Species %in% focal_species],
+    raw_jan_feb
+  ),
+  use.names = TRUE,
+  fill = TRUE
+)
+
+extended_year_fun <- infer_season_year_fun(
+  c(11L, 12L, 1L, 2L)
+)
+
+extended_records[, winter_year :=
+                   extended_year_fun(
+                     event_year,
+                     event_month
+                   )]
+
+summarize_known_sex <- function(d, label) {
+  d <- d[!is.na(Female)]
+  
+  data.table::setorder(
+    d,
+    Species,
+    band,
+    winter_year,
+    dt
+  )
+  
+  d <- unique(
+    d,
+    by = c(
+      "Species",
+      "band",
+      "winter_year"
+    )
+  )
+  
+  d[, .(
+    Period = label,
+    N = .N,
+    Female_pct = 100 * mean(Female == 1L)
+  ),
+  by = Species]
+}
+
+sampling_period_composition <- as.data.frame(
+  data.table::rbindlist(
+    list(
+      summarize_known_sex(
+        extended_records[event_month %in% months_keep],
+        "Primary"
+      ),
+      summarize_known_sex(
+        extended_records,
+        "Through February"
+      )
+    )
+  )
+)
+
+# Exclude each winter in turn and record the largest absolute change, in
+# percentage points, from the full primary dataset.
+composition_measures <- c(
+  "Immature_pct",
+  "Adult_female_pct",
+  "Immature_female_pct"
+)
+
+leave_one_winter_out <- dplyr::bind_rows(
+  lapply(
+    focal_species,
+    function(sp) {
+      d <- as.data.frame(results[[sp]]$data_points)
+      winters <- sort(unique(d$winter_year))
+      full <- summarize_composition(d)
+      
+      changes <- vapply(
+        winters,
+        function(w) {
+          reduced <- summarize_composition(
+            d[d$winter_year != w, , drop = FALSE]
+          )
+          abs(
+            unlist(reduced[composition_measures]) -
+              unlist(full[composition_measures])
+          )
+        },
+        numeric(length(composition_measures))
+      )
+      
+      data.frame(
+        Species = sp,
+        Winters = length(winters),
+        Immature_max_change = max(changes[1L, ]),
+        Adult_female_max_change = max(changes[2L, ]),
+        Immature_female_max_change = max(changes[3L, ])
+      )
+    }
+  )
+)
+
+print(rufous_allens_composition)
+print(sampling_period_composition)
+print(leave_one_winter_out)
+
+
+# ============================================================
+# 6. TEMPORAL-CONFOUNDING ROBUSTNESS
 # ============================================================
 
 # Center geography within species and winter year and include standardized
@@ -882,7 +1060,7 @@ within_year_variance <- comparative_df %>%
 
 
 # ============================================================
-# 6. LEAVE-ONE-HIGH-VOLUME-LOCATION-OUT SENSITIVITY
+# 7. LEAVE-ONE-HIGH-VOLUME-LOCATION-OUT SENSITIVITY
 # ============================================================
 
 # Identify the four highest-volume reported locations and refit the primary
@@ -909,7 +1087,7 @@ station_influence_age_differences <-
 
 
 # ============================================================
-# 7. WITHIN-WINDOW DATE SENSITIVITY
+# 8. WITHIN-WINDOW DATE SENSITIVITY
 # ============================================================
 
 # Reconstruct the primary focal-species dataset with exact event dates retained.
@@ -1074,7 +1252,7 @@ date_covariate_differences$N <- nrow(date_covariate_df)
 
 
 # ============================================================
-# 8. WESTERN-BOUNDARY SENSITIVITY
+# 9. WESTERN-BOUNDARY SENSITIVITY
 # ============================================================
 
 # Apply the 97-degree W boundary before selecting the first qualifying record
@@ -1101,7 +1279,7 @@ longitude_boundary_differences <-
 
 
 # ============================================================
-# 9. PRIMARY MODEL DIAGNOSTICS
+# 10. PRIMARY MODEL DIAGNOSTICS
 # ============================================================
 
 # Generate simulation-based residuals from the primary comparative GLMM.
@@ -1327,7 +1505,7 @@ comparative_primary_diagnostics <- list(
 
 
 # ============================================================
-# 10. NONLINEAR SPATIAL GAMM SENSITIVITY
+# 11. NONLINEAR SPATIAL GAMM SENSITIVITY
 # ============================================================
 
 # GAMM settings and cache file.

@@ -1,7 +1,7 @@
 # ============================================================
 # 05_supplement.R
 #
-# Generate Supplementary Material Tables S1-S9 for the hummingbird
+# Generate Supplementary Material Tables S1-S10 for the hummingbird
 # demographic and geographic analyses. Run 01_functions.R,
 # 02_primary_analysis.R, and 03_sensitivity_analysis.R before this script.
 #
@@ -15,6 +15,7 @@
 #   S7  Temporal-confounding robustness analysis
 #   S8  Leave-one-high-volume-location-out sensitivity
 #   S9  Sampling-date and western-boundary robustness analyses
+#   S10 Overall age and sex composition checks
 #
 # Objects named table_s#, caption_s#, and ft_s# correspond directly to the
 # final Supplementary Material table number used in the manuscript.
@@ -47,7 +48,10 @@ required_objects <- c(
   "date_covariate_lrt",
   "date_covariate_differences",
   "longitude_boundary_lrt",
-  "longitude_boundary_differences"
+  "longitude_boundary_differences",
+  "rufous_allens_composition",
+  "sampling_period_composition",
+  "leave_one_winter_out"
 )
 
 missing_objects <- required_objects[
@@ -1165,12 +1169,10 @@ table_s7_temporal_variance <- as.data.frame(
   )
 
 caption_s7_temporal_confounding <- paste0(
-  "Supplementary Material Table S7. Temporal-confounding robustness analysis using coordinates ",
-  "centered within species and year. Panel A shows omnibus likelihood-ratio tests; Panel B shows ",
-  "within-species immature–adult slope differences for single-species rows and Tukey-adjusted ",
-  "longitude contrasts for species-pair rows; Panel C shows geographic variance retained after ",
-  "centering. For species-pair rows, estimates are the immature–adult slope difference in the first ",
-  "species minus that in the second species. Within-species contrasts are not multiplicity-adjusted."
+  "Supplementary Material Table S7. Temporal-confounding analysis using coordinates ",
+  "centered within species and year. In Panel B, single-species rows show unadjusted ",
+  "immature–adult slope differences, and species-pair rows show Tukey-adjusted differences ",
+  "between species (first minus second)."
 )
 
 ft_s7_temporal_lrt <- nice_ft(table_s7_temporal_lrt)
@@ -1405,6 +1407,68 @@ ft_s9_focal_contrasts <- nice_ft(table_s9_focal_contrasts)
 
 
 # ============================================================
+# TABLE S10. Overall age and sex composition checks
+# ============================================================
+
+# Panel A: Rufous Hummingbirds alone and combined with Allen's Hummingbirds.
+table_s10_rufous_allens <- rufous_allens_composition %>%
+  transmute(
+    Species = ifelse(
+      Records == "Rufous",
+      "Rufous",
+      "Rufous and Allen’s"
+    ),
+    n = fmt_count(N),
+    `Immature (%)` = fmt_num(Immature_pct, 1),
+    `Female, adults (%)` = fmt_num(Adult_female_pct, 1),
+    `Female, immatures (%)` = fmt_num(Immature_female_pct, 1)
+  )
+
+# Panel B: primary sampling period and extension through the end of February.
+table_s10_sampling_period <- sampling_period_composition %>%
+  mutate(
+    Species = factor(Species, levels = focal_species_order),
+    Period = factor(Period, levels = c("Primary", "Through February"))
+  ) %>%
+  arrange(Species, Period) %>%
+  transmute(
+    Species = as.character(Species),
+    `Sampling period` = ifelse(
+      Period == "Primary",
+      "November 15–December 31",
+      "November 15–end of February"
+    ),
+    n = fmt_count(N),
+    `Female (%)` = fmt_num(Female_pct, 1)
+  )
+
+# Panel C: largest changes when any single winter is excluded.
+table_s10_single_winters <- leave_one_winter_out %>%
+  transmute(
+    Species = Species,
+    `Winters` = fmt_count(Winters),
+    `Immature` = fmt_num(Immature_max_change, 1),
+    `Female, adults` = fmt_num(Adult_female_max_change, 1),
+    `Female, immatures` = fmt_num(Immature_female_max_change, 1)
+  )
+
+stopifnot(
+  nrow(table_s10_rufous_allens) == 2L,
+  nrow(table_s10_sampling_period) == 6L,
+  nrow(table_s10_single_winters) == 3L
+)
+
+caption_s10_composition_checks <- paste0(
+  "Supplementary Material Table S10. Overall age and sex composition under alternative ",
+  "record selections. Panel B includes records of known sex regardless of age."
+)
+
+ft_s10_rufous_allens <- nice_ft(table_s10_rufous_allens)
+ft_s10_sampling_period <- nice_ft(table_s10_sampling_period)
+ft_s10_single_winters <- nice_ft(table_s10_single_winters)
+
+
+# ============================================================
 # 3. FORMAT SUPPLEMENTARY TABLES FOR WORD
 # ============================================================
 
@@ -1472,10 +1536,20 @@ supplement_entries <- list(
       "Panel B. Focal within-species contrasts"
     ),
     orientation = "portrait"
+  ),
+  S10 = list(
+    caption = caption_s10_composition_checks,
+    tables = list(ft_s10_rufous_allens, ft_s10_sampling_period, ft_s10_single_winters),
+    panel_labels = c(
+      "Panel A. Rufous and Allen’s Hummingbirds combined",
+      "Panel B. Sampling period extended through February",
+      "Panel C. Largest change when excluding a single winter (percentage points)"
+    ),
+    orientation = "portrait"
   )
 )
 
-stopifnot(length(supplement_entries) == 9L)
+stopifnot(length(supplement_entries) == 10L)
 
 # Use consistent margins across portrait and landscape sections.
 aos_margins <- page_mar(
@@ -1838,6 +1912,20 @@ supplement_entries$S9$tables[[2L]] <- set_fixed_widths(
   c(1.80, 1.12, 0.78, 0.72, 0.42, 1.10, 0.56)
 )
 
+# S10. Overall age and sex composition checks.
+supplement_entries$S10$tables[[1L]] <- set_fixed_widths(
+  supplement_entries$S10$tables[[1L]],
+  c(1.70, 0.80, 1.20, 1.35, 1.45)
+)
+supplement_entries$S10$tables[[2L]] <- set_fixed_widths(
+  supplement_entries$S10$tables[[2L]],
+  c(1.70, 2.65, 0.85, 1.30)
+)
+supplement_entries$S10$tables[[3L]] <- set_fixed_widths(
+  supplement_entries$S10$tables[[3L]],
+  c(1.70, 0.80, 1.20, 1.35, 1.45)
+)
+
 # ------------------------------------------------------------
 # Emphasize row-label columns; numerical/statistical cells remain roman.
 # ------------------------------------------------------------
@@ -1905,6 +1993,13 @@ supplement_entries$S9$tables[[2L]] <- bold_body_column(
   supplement_entries$S9$tables[[2L]], "Species"
 )
 
+# S10. Overall age and sex composition checks.
+for (panel_index in 1:3) {
+  supplement_entries$S10$tables[[panel_index]] <- bold_body_column(
+    supplement_entries$S10$tables[[panel_index]], "Species"
+  )
+}
+
 # ============================================================
 # 4. FINAL TABLE ORDER AND PAGE GROUPING
 #
@@ -1950,16 +2045,20 @@ supplement_page_groups <- list(
   list(
     orientation = "portrait",
     blocks = list(supplement_entries$S9)
+  ),
+  list(
+    orientation = "portrait",
+    blocks = list(supplement_entries$S10)
   )
 )
 
 stopifnot(
-  length(supplement_page_groups) == 9L,
+  length(supplement_page_groups) == 10L,
   sum(vapply(
     supplement_page_groups,
     function(x) length(x$blocks),
     integer(1)
-  )) == 9L
+  )) == 10L
 )
 
 # ============================================================

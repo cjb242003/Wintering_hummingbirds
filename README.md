@@ -19,10 +19,10 @@ The code in this repository is released under the MIT License. See [`LICENSE`](L
 ## Files
 
 - `01_functions.R` — reusable data-preparation, model-fitting, and robustness-analysis functions.
-- `02_primary_analysis.R` — reads the BBL data, builds the six species datasets, fits the primary three-species GLMM, summarizes the structure and record-type composition of the primary dataset, and calculates response-scale effect sizes reported in the manuscript.
-- `03_sensitivity_analysis.R` — runs missing-data bounds, January age-classification checks, day-of-window and western-boundary sensitivity analyses, temporal-confounding analyses, leave-one-high-volume-location-out analyses, primary-model diagnostics including residual spatial autocorrelation, geographic variance-retention calculations, and nonlinear spatial GAMM sensitivity analyses.
+- `02_primary_analysis.R` — reads the BBL data, builds the six species datasets, fits the primary three-species GLMM, summarizes the structure, record-type composition, and number of banding permits in the primary dataset, and calculates response-scale effect sizes reported in the manuscript.
+- `03_sensitivity_analysis.R` — runs missing-data bounds, January and February age-classification checks, overall age and sex composition checks (combining Rufous and Allen’s Hummingbirds, extending the sampling period through February, and excluding individual winters), day-of-window and western-boundary sensitivity analyses, temporal-confounding analyses, leave-one-high-volume-location-out analyses, primary-model diagnostics including residual spatial autocorrelation, geographic variance-retention calculations, and nonlinear spatial GAMM sensitivity analyses.
 - `04_figures.R` — generates Figures 1–3 and saves each figure as both PNG and vector PDF. Also generates Tables 1 and 2.
-- `05_supplement.R` — generates Supplementary Tables S1–S9 and saves them as `Supplementary_Tables.docx`.
+- `05_supplement.R` — generates Supplementary Tables S1–S10 and saves them as `Supplementary_Tables.docx`.
 - `gamm_results_PRIMARY_NOV15_DEC31_EPSG5070.rds` — cached results from the final nonlinear spatial GAMM analyses and basis-dimension checks.
 
 ## Input data
