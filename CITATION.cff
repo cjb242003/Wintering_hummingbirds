@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata from this file."
-title: "Code from: Age-specific geographic variation in sex ratios differs among hummingbird species wintering in eastern North America"
+title: "Code from: Age-specific geographic variation in sex ratios differs among hummingbird species (Trochilidae) during the nonbreeding season in eastern North America"
 abstract: >-
   R code used for the primary generalized linear mixed model analyses,
   sensitivity analyses, figures, and supplementary tables examining
@@ -27,7 +27,7 @@ authors:
     orcid: "https://orcid.org/0000-0003-2585-9041"
     affiliation: "Department of Biology, Texas A&M University, College Station, TX, USA"
 version: 1.1.0
-date-released: "2026-12-22"
+date-released: "2026-12-24"
 license: MIT
 repository-code: "https://github.com/cjb242003/Wintering_hummingbirds"
 keywords:

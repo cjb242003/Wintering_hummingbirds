@@ -6,7 +6,7 @@ This repository contains the R code used for the primary analyses, sensitivity a
 
 If you use this code, please cite the archived release:
 
-> Clarkson, A. E., B. A. Schwab, and C. J. Butler (2026). Code from: Age-specific geographic variation in sex ratios differs among hummingbird species wintering in eastern North America. Zenodo. https://doi.org/10.5281/zenodo.22284800
+> Clarkson, A. E., B. A. Schwab, and C. J. Butler (2026). Code from: Age-specific geographic variation in sex ratios differs among hummingbird species (Trochilidae) during the nonbreeding season in eastern North America. Zenodo. https://doi.org/10.5281/zenodo.22284800
 
 and the underlying data:
 
